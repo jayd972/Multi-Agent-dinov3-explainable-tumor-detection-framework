@@ -81,7 +81,39 @@ class DINOv3Classifier(nn.Module):
         return self.classifier(features)
 
 
-def load_pytorch_model(model_path: str, model_id: str = "facebook/dinov3-vitb16-pretrain-lvd1689m", num_classes: int = 4):
+def _unwrap_checkpoint(obj):
+    """Return a flat state dict from a raw state dict or a notebook checkpoint wrapper.
+
+    `complete_model_state_v2` (Colab grid notebook) stores the full model under
+    "model_state". `trainable_parameter_delta_v1` stores only fine-tuned tensors
+    and cannot be loaded without the base backbone, so it is rejected explicitly.
+    """
+    if not isinstance(obj, dict):
+        raise TypeError(f"Unsupported checkpoint object: {type(obj).__name__}")
+    fmt = obj.get("format") or obj.get("checkpoint_format")
+    if fmt == "trainable_parameter_delta_v1":
+        raise ValueError(
+            "Checkpoint is a compact trainable-parameter delta (trainable_parameter_delta_v1). "
+            "Export the full model (complete_model_state_v2) from the notebook and use that file."
+        )
+    for key in ("model_state", "model_state_dict", "state_dict"):
+        inner = obj.get(key)
+        if isinstance(inner, dict) and inner and all(isinstance(v, torch.Tensor) for v in inner.values()):
+            return inner
+    return obj
+
+
+def _checkpoint_metadata(obj) -> dict:
+    if not isinstance(obj, dict) or "model_state" not in obj:
+        return {}
+    keep = ("format", "selection_label", "model_id", "model_revision", "protocol_id", "task", "num_classes",
+            "class_names", "protocol_fingerprint", "split_fingerprint", "selection_lock_sha256",
+            "source_compact_checkpoint_sha256", "selected_seed", "selected_epoch")
+    return {k: obj.get(k) for k in keep if k in obj}
+
+
+def load_pytorch_model(model_path: str, model_id: str = "facebook/dinov3-vitb16-pretrain-lvd1689m", num_classes: int = 4,
+                       revision: str | None = None):
     """
     Load a PyTorch model from clf.pth file.
     
@@ -97,8 +129,15 @@ def load_pytorch_model(model_path: str, model_id: str = "facebook/dinov3-vitb16-
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     
     # Load backbone
+    raw = torch.load(model_path, map_location=device, weights_only=False)
+    meta = _checkpoint_metadata(raw)
+    revision = revision or meta.get("model_revision")
+    if meta.get("model_id") and meta["model_id"] != model_id:
+        raise ValueError(f"Checkpoint was trained on {meta['model_id']}, not {model_id}.")
+    if meta.get("num_classes") and int(meta["num_classes"]) != num_classes:
+        raise ValueError(f"Checkpoint has {meta['num_classes']} classes, expected {num_classes}.")
     hf_token = HfFolder.get_token() or os.environ.get("HUGGINGFACE_HUB_TOKEN")
-    backbone = AutoModel.from_pretrained(model_id, token=hf_token)
+    backbone = AutoModel.from_pretrained(model_id, token=hf_token, revision=revision)
     
     # Get hidden dimension
     if hasattr(backbone.config, 'hidden_size'):
@@ -124,7 +163,7 @@ def load_pytorch_model(model_path: str, model_id: str = "facebook/dinov3-vitb16-
     #    directly as "backbone.layer.*" (embeddings.* and norm.* are unaffected).
     #    Detect which naming the *current* backbone actually uses and remap the
     #    checkpoint to match, so this keeps working across transformers versions.
-    state_dict = torch.load(model_path, map_location=device, weights_only=False)
+    state_dict = _unwrap_checkpoint(raw)
     current_backbone_keys = set(model.backbone.state_dict().keys())
     uses_nested_model_layer = any(k.startswith("layer.") for k in current_backbone_keys) is False and \
         any(k.startswith("model.layer.") for k in current_backbone_keys)
@@ -141,9 +180,14 @@ def load_pytorch_model(model_path: str, model_id: str = "facebook/dinov3-vitb16-
     model.load_state_dict(remapped_state_dict)
     model.eval()
     model.to(device)
-    
+    model.checkpoint_metadata = {**meta, "loaded_model_revision": revision}
+
     # Default class names (should match your dataset)
     class_names = ["glioma_tumor", "meningioma_tumor", "no_tumor", "pituitary_tumor"]
-    
+    if meta.get("class_names"):
+        saved = [str(c).lower().replace(" ", "_") for c in meta["class_names"]]
+        if [c.replace("_tumor", "") for c in class_names] != [c.replace("_tumor", "") for c in saved]:
+            raise ValueError(f"Checkpoint class order {meta['class_names']} differs from {class_names}.")
+
     return model, class_names, model_id
 

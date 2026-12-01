@@ -76,7 +76,8 @@ class ExplainImageReq(BaseModel):
     do_probs: bool = True
     do_lucent: bool = True
     do_occlusion: bool = True
-    lucent_iters: int = 256
+    do_primary_xai: bool = True
+    lucent_iters: int = 512
     occlusion_patch_size: int = 16
     occlusion_stride: int = 8
 
@@ -392,16 +393,6 @@ def _save_prob_plot(class_names: List[str], probs: np.ndarray, out_png: str, top
     plt.savefig(out_png, dpi=150)
     plt.close()
 
-# def _overlay_heatmap(pil: Image.Image, heat: np.ndarray, out_png: str, alpha: float = 0.45):
-#     heat = heat.astype(np.float32)
-#     heat = (heat - heat.min()) / (heat.max() - heat.min() + 1e-6)
-#     cmap = plt.get_cmap("hot")
-#     colored = (cmap(heat)[..., :3] * 255).astype(np.uint8)
-#     hm = Image.fromarray(colored).resize(pil.size, Image.BICUBIC)
-#     out = Image.blend(pil.convert("RGB"), hm.convert("RGB"), alpha=alpha)
-#     Path(out_png).parent.mkdir(parents=True, exist_ok=True)
-#     out.save(out_png)
-
 def _overlay_heatmap(pil: Image.Image, heat: np.ndarray, out_png: str, alpha: float = 0.5, sharpen: bool = True):
     from servers.xai_maps import overlay_heatmap
     overlay_heatmap(pil, heat, out_png, alpha=alpha, sharpen=sharpen)
@@ -413,28 +404,16 @@ def _attention_rollout(backbone, processor, pil: Image.Image, device: str) -> np
     heat = compute_attention_rollout(backbone, inputs["pixel_values"])
     return upsample_map(heat, size=max(pil.size))
 
-def _occlusion_map(backbone, clf, pil: Image.Image, processor, model_id: str, 
+
+def _occlusion_map(backbone, clf, pil: Image.Image, processor, model_id: str,
                    patch_size: int = 16, stride: int = 8, pytorch_model=None) -> np.ndarray:
     """
     Generate occlusion map by systematically occluding patches and measuring prediction changes.
-    
-    Args:
-        backbone: Backbone model (for sklearn) or full model (for PyTorch)
-        clf: Classifier (sklearn or PyTorch wrapper)
-        pil: Input image
-        processor: Image processor
-        model_id: Model ID
-        patch_size: Size of occlusion patch
-        stride: Stride for sliding window
-        pytorch_model: Full PyTorch model (if using PyTorch classifier)
-    
-    Returns:
-        Occlusion map as numpy array
     """
     device = next(backbone.parameters()).device
     img_array = np.array(pil)
     h, w = img_array.shape[:2]
-    
+
     # Get baseline prediction
     if pytorch_model is not None:
         inputs = processor(images=pil, return_tensors="pt").to(device)
@@ -448,10 +427,10 @@ def _occlusion_map(backbone, clf, pil: Image.Image, processor, model_id: str,
         probs = clf.predict_proba(z.detach().cpu().numpy())[0]
         baseline_prob = probs.max()
         baseline_class = probs.argmax()
-    
+
     # Create occlusion map
     occlusion_map = np.zeros((h, w), dtype=np.float32)
-    
+
     # Slide window over image
     for y in range(0, h - patch_size + 1, stride):
         for x in range(0, w - patch_size + 1, stride):
@@ -459,7 +438,7 @@ def _occlusion_map(backbone, clf, pil: Image.Image, processor, model_id: str,
             occluded_img = img_array.copy()
             occluded_img[y:y+patch_size, x:x+patch_size] = 0  # Black patch
             occluded_pil = Image.fromarray(occluded_img)
-            
+
             # Get prediction on occluded image
             if pytorch_model is not None:
                 inputs = processor(images=occluded_pil, return_tensors="pt").to(device)
@@ -471,78 +450,20 @@ def _occlusion_map(backbone, clf, pil: Image.Image, processor, model_id: str,
                 z_occ = _embed_single(backbone, processor, occluded_pil, device)
                 probs_occ = clf.predict_proba(z_occ.detach().cpu().numpy())[0]
                 occluded_prob = probs_occ[baseline_class]
-            
+
             # Measure change in prediction
             importance = baseline_prob - occluded_prob
-            
+
             # Fill occlusion map
             occlusion_map[y:y+patch_size, x:x+patch_size] = np.maximum(
-                occlusion_map[y:y+patch_size, x:x+patch_size], 
+                occlusion_map[y:y+patch_size, x:x+patch_size],
                 importance
             )
-    
+
     # Normalize
     occlusion_map = (occlusion_map - occlusion_map.min()) / (occlusion_map.max() - occlusion_map.min() + 1e-8)
     return occlusion_map
 
-def _occlusion_map(backbone, clf, pil: Image.Image, processor, model_id: str, 
-                   patch_size: int = 16, stride: int = 8, pytorch_model=None) -> np.ndarray:
-    """
-    Generate occlusion map by systematically occluding patches and measuring prediction changes.
-    """
-    device = next(backbone.parameters()).device
-    img_array = np.array(pil)
-    h, w = img_array.shape[:2]
-    
-    # Get baseline prediction
-    if pytorch_model is not None:
-        inputs = processor(images=pil, return_tensors="pt").to(device)
-        with torch.no_grad():
-            logits = pytorch_model(**inputs)
-            probs = torch.softmax(logits, dim=1)
-            baseline_prob = probs[0].max().item()
-            baseline_class = probs[0].argmax().item()
-    else:
-        z = _embed_single(backbone, processor, pil, device)
-        probs = clf.predict_proba(z.detach().cpu().numpy())[0]
-        baseline_prob = probs.max()
-        baseline_class = probs.argmax()
-    
-    # Create occlusion map
-    occlusion_map = np.zeros((h, w), dtype=np.float32)
-    
-    # Slide window over image
-    for y in range(0, h - patch_size + 1, stride):
-        for x in range(0, w - patch_size + 1, stride):
-            # Create occluded image
-            occluded_img = img_array.copy()
-            occluded_img[y:y+patch_size, x:x+patch_size] = 0  # Black patch
-            occluded_pil = Image.fromarray(occluded_img)
-            
-            # Get prediction on occluded image
-            if pytorch_model is not None:
-                inputs = processor(images=occluded_pil, return_tensors="pt").to(device)
-                with torch.no_grad():
-                    logits = pytorch_model(**inputs)
-                    probs = torch.softmax(logits, dim=1)
-                    occluded_prob = probs[0, baseline_class].item()
-            else:
-                z_occ = _embed_single(backbone, processor, occluded_pil, device)
-                probs_occ = clf.predict_proba(z_occ.detach().cpu().numpy())[0]
-                occluded_prob = probs_occ[baseline_class]
-            
-            # Measure change in prediction
-            importance = baseline_prob - occluded_prob
-            
-            # Fill occlusion map
-            occlusion_map[y:y+patch_size, x:x+patch_size] = np.maximum(
-                occlusion_map[y:y+patch_size, x:x+patch_size], 
-                importance
-            )
-    
-    # Normalize
-    occlusion_map = (occlusion_map - occlusion_map.min()) / (occlusion_map.max() - occlusion_map.min() + 1e-8)
-    return occlusion_map
 
 def _gradient_saliency(backbone, w_vec: torch.Tensor, pil: Image.Image, pytorch_model=None, class_idx=None) -> np.ndarray:
     """
@@ -834,14 +755,34 @@ def explain_image(req: ExplainImageReq):
                 occlusion_png = None
                 results["occlusion_error"] = f"{type(e).__name__}: {e}"
 
+        # Primary evaluated XAI maps (the ones the reporter receives)
+        primary = {"methods": [], "pngs": {}, "ordered_pngs": [], "errors": {}}
+        if req.do_primary_xai:
+            if hasattr(clf, 'model'):
+                from xai.pipeline_maps import primary_method_overlays
+                try:
+                    primary = primary_method_overlays(
+                        clf.model, pil, Path(req.out_dir) / "primary_xai", target_class=k,
+                        checkpoint_info={"checkpoint_path": req.pkl}, processor=processor,
+                    )
+                except Exception as e:
+                    primary["errors"]["_all"] = f"{type(e).__name__}: {e}"
+            else:
+                primary["errors"]["_all"] = "Primary XAI maps need the end-to-end PyTorch classifier (.pth)."
+
         results.update({
             "ok": True,
+            "primary_xai": primary,
+            "reporter_images": primary["ordered_pngs"] + ([probs_png] if probs_png else []),
+            "reporter_labels": [primary["labels"][m] for m in primary["methods"] if m in primary["pngs"]]
+                               + (["Class probabilities"] if probs_png else []),
             "attn_rollout_png": attn_png,
             "grad_saliency_png": grad_png,
             "dream_png": dream_png,
             "lucent_png": lucent_png,
             "probs_png": probs_png,
-            "occlusion_map_png": occlusion_png
+            "occlusion_map_png": occlusion_png,
+            "supplementary_only": ["attn_rollout_png", "grad_saliency_png", "dream_png", "lucent_png", "occlusion_map_png"],
         })
         return results
     except Exception as e:

@@ -1,0 +1,51 @@
+{
+  "report_purpose": "POST_HOC_TEST_SET_EVALUATION",
+  "warning": "Contains ground-truth labels and segmentation mask metrics. NEVER sent to inference generator or judge.",
+  "image_id": "brisc2025_test_00438_me_co_t1",
+  "true_class": "meningioma_tumor",
+  "predicted_class": "meningioma_tumor",
+  "correct_prediction": true,
+  "mask_available": true,
+  "per_method": {
+    "gradient_weighted_attention_rollout": {
+      "dice": 0.8044,
+      "iou": 0.6729,
+      "pointing_game": 1.0,
+      "deletion_auc": 0.1972,
+      "insertion_auc": 1.0,
+      "status": "OK"
+    },
+    "legrad": {
+      "dice": 0.7089,
+      "iou": 0.549,
+      "pointing_game": 1.0,
+      "deletion_auc": 0.1995,
+      "insertion_auc": 0.9999,
+      "status": "OK"
+    },
+    "occlusion": {
+      "dice": 0.2113,
+      "iou": 0.1181,
+      "pointing_game": 1.0,
+      "deletion_auc": 0.4076,
+      "insertion_auc": 0.9935,
+      "status": "OK"
+    },
+    "random_baseline": {
+      "dice": 0.0395,
+      "iou": 0.0201,
+      "pointing_game": 0.05,
+      "deletion_auc": 0.6718,
+      "insertion_auc": 0.8335,
+      "status": "OK"
+    },
+    "center_bias_baseline": {
+      "dice": 0.0,
+      "iou": 0.0,
+      "pointing_game": 0.0,
+      "deletion_auc": 0.3775,
+      "insertion_auc": 0.9405,
+      "status": "OK"
+    }
+  }
+}

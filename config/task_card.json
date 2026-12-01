@@ -39,7 +39,7 @@
     "do_lucent": false,
     "do_occlusion": true,
     "do_gradcam": false,
-    "lucent_iters": 256,
+    "lucent_iters": 512,
     "occlusion_patch_size": 16,
     "occlusion_stride": 8
   }

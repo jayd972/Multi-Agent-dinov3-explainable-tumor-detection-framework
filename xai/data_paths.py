@@ -64,7 +64,18 @@ def normalize_class(name: str) -> str:
     return CLASS_ALIASES.get(key, key)
 
 
+def _use_cohort() -> bool:
+    from xai import cohort
+
+    return "BRISC_DATA_ROOT" not in os.environ and cohort.available()
+
+
 def official_test_images() -> list[tuple[str, Path]]:
+    """The 990-image cleaned test cohort when available (see `xai/cohort.py`)."""
+    if _use_cohort():
+        from xai import cohort
+
+        return cohort.partition_items("test")
     d = test_dir()
     if d is None:
         return []
@@ -72,6 +83,10 @@ def official_test_images() -> list[tuple[str, Path]]:
 
 
 def training_images() -> list[tuple[str, Path]]:
+    if _use_cohort():
+        from xai import cohort
+
+        return cohort.partition_items("train")
     d = train_dir()
     if d is None:
         return []
@@ -79,10 +94,15 @@ def training_images() -> list[tuple[str, Path]]:
 
 
 def validation_images() -> list[tuple[str, Path]]:
-    """Deterministic 15% of official Training, seed 42, stratified by class.
+    """The notebook's pHash-grouped validation partition (515 images) when the cohort is available.
 
-    This matches the notebook convention. Official Testing is never used as val.
+    Legacy fallback (BRISC_DATA_ROOT set): stratified 15% of Training, seed 42.
+    Official Testing is never used as validation.
     """
+    if _use_cohort():
+        from xai import cohort
+
+        return cohort.partition_items("validation")
     items = training_images()
     if not items:
         return []

@@ -1,0 +1,338 @@
+{
+  "split": "test",
+  "n_images": 990,
+  "n_tumor_images_with_mask": 851,
+  "n_phash_components": 870,
+  "methods": [
+    "gradcam",
+    "gradient_weighted_attention_rollout",
+    "legrad",
+    "occlusion",
+    "random_baseline",
+    "center_bias_baseline",
+    "integrated_gradients"
+  ],
+  "method_roles": {
+    "gradcam": "primary",
+    "gradient_weighted_attention_rollout": "primary",
+    "legrad": "primary",
+    "occlusion": "primary",
+    "random_baseline": "reference",
+    "center_bias_baseline": "reference",
+    "integrated_gradients": "supplementary"
+  },
+  "rejected_maps": {
+    "gradcam": 7,
+    "gradient_weighted_attention_rollout": 0,
+    "legrad": 0,
+    "occlusion": 0,
+    "random_baseline": 0,
+    "center_bias_baseline": 0,
+    "integrated_gradients": 176
+  },
+  "rejected_maps_file": "test_rejected_maps.csv",
+  "method_configs": {
+    "gradcam": {
+      "target_block": 10,
+      "variant": "gradcam"
+    },
+    "gradient_weighted_attention_rollout": {
+      "start_layer": 0
+    },
+    "legrad": {
+      "start_layer": 11
+    },
+    "occlusion": {
+      "patch_size": 8,
+      "stride": 4,
+      "batch_size": 8,
+      "baseline": "blur",
+      "mask_shape": "square",
+      "score": "logit"
+    },
+    "random_baseline": {
+      "seed": 0,
+      "resolution": "patch"
+    },
+    "center_bias_baseline": {
+      "sigma_frac": 0.25
+    },
+    "integrated_gradients": {
+      "baseline": "blur",
+      "schedule": "power3",
+      "steps": 256,
+      "batch_size": 4,
+      "rtol": 0.05,
+      "atol": 0.01,
+      "enforce_completeness": true
+    }
+  },
+  "thresholds": {
+    "gradcam": 0.6,
+    "gradient_weighted_attention_rollout": 0.45,
+    "legrad": 0.6,
+    "occlusion": 0.35,
+    "random_baseline": 0.25,
+    "center_bias_baseline": 0.9,
+    "integrated_gradients": 0.1
+  },
+  "selection_files_sha256": {
+    "ig_steps": "c6c43b0d5dc718d2ea4042972205a300cc2bafa3b51db8c38a782082c56e683e",
+    "occlusion": "da1705a179e456463d6824d7a6a5567d8878fa5e4e273e64fb5f80ea0e5b6b96",
+    "legrad_layers": "9620d9f54fee0f97f53f04677383745615edfaa84e765181cebc20d7315665ed",
+    "thresholds": "5ad0d257323118cfc7b05da3654ced7272c24e6366b7ae1eeb67e3f47f58bc09"
+  },
+  "thresholds_selected_on": "validation tumor masks only; test masks never used for any choice",
+  "image_level_metrics": [
+    "tumor_region_confidence_drop",
+    "pointing_game_chance"
+  ],
+  "statistics": {
+    "estimand": "theta = mean over images of the per-image paired difference (method A - method B)",
+    "effect_size": "sample theta (image-weighted mean paired difference)",
+    "ci": "class-stratified cluster bootstrap of theta: within each class, pHash components are resampled with replacement (2000 resamples, seed 0); theta recomputed as the mean over all images of the resampled components; 95% percentile interval",
+    "test": "two-sided paired sign-flip permutation of H0: theta = 0. Component sums of d_i are sign-flipped jointly; statistic |sum of component sums| = n|theta|; exact for <= 16 non-zero components, otherwise 20000 Monte Carlo draws (seed 0), p = (hits+1)/(draws+1)",
+    "multiplicity": "Holm within each metric family; family = all method pairs for one metric on one split",
+    "rejected_maps": "rejected maps are never scored; per-method intervals use that method's valid maps and each paired comparison uses the images where both maps are valid (count of excluded images reported per pair)",
+    "localization_metrics_restricted_to": "tumor images with a verified non-empty official mask",
+    "image_level_metrics": "tumor_region_confidence_drop and pointing_game_chance are method-independent and reported once per image, never in method comparisons",
+    "components": "every image must carry a real pHash component id; components must not span classes",
+    "interpretation": "Intervals capture variation across image-similarity groups. No patient identifiers are available, so components are not patients and the intervals are not patient-level uncertainty.",
+    "paired_methods": [
+      "gradcam",
+      "gradient_weighted_attention_rollout",
+      "legrad",
+      "occlusion",
+      "random_baseline",
+      "center_bias_baseline",
+      "integrated_gradients"
+    ]
+  },
+  "completeness_report": "test_completeness_report.json",
+  "checkpoint": {
+    "checkpoint_path": "C:\\Users\\darji\\OneDrive\\Desktop\\Multi-Agent-dinov3-explainable-tumor-detection-framework-main\\artifacts\\models\\four_class_primary_full.pt",
+    "checkpoint_sha256": "afc83efba01f3deea8099c8ced855f4307f1e004fa823a9ec5d11bbae4165998",
+    "model_id": "facebook/dinov3-vitb16-pretrain-lvd1689m",
+    "model_revision": "5931719e67bbdb9737e363e781fb0c67687896bc"
+  },
+  "random_repeats": 20,
+  "method_plan": {
+    "required": [
+      "gradcam",
+      "gradient_weighted_attention_rollout",
+      "legrad",
+      "occlusion",
+      "random_baseline",
+      "center_bias_baseline"
+    ],
+    "supplementary": [
+      "integrated_gradients"
+    ],
+    "evaluated": [
+      "gradcam",
+      "gradient_weighted_attention_rollout",
+      "legrad",
+      "occlusion",
+      "random_baseline",
+      "center_bias_baseline",
+      "integrated_gradients"
+    ],
+    "integrated_gradients_role": "supplementary"
+  },
+  "max_rejection_rate": 0.05,
+  "checkpoint_verification": {
+    "accuracy": 0.9555555555555556,
+    "macro_f1": 0.9525111818378965,
+    "n_images": 990,
+    "passed": true
+  },
+  "run_manifest": {
+    "model": {
+      "model_id": "facebook/dinov3-vitb16-pretrain-lvd1689m",
+      "model_revision": "5931719e67bbdb9737e363e781fb0c67687896bc",
+      "checkpoint_path": "C:\\Users\\darji\\OneDrive\\Desktop\\Multi-Agent-dinov3-explainable-tumor-detection-framework-main\\artifacts\\models\\four_class_primary_full.pt",
+      "checkpoint_sha256": "afc83efba01f3deea8099c8ced855f4307f1e004fa823a9ec5d11bbae4165998",
+      "checkpoint_metadata": {
+        "format": "complete_model_state_v2",
+        "selection_label": "prespecified four class primary model",
+        "model_id": "facebook/dinov3-vitb16-pretrain-lvd1689m",
+        "model_revision": "5931719e67bbdb9737e363e781fb0c67687896bc",
+        "protocol_id": "A3_partial_finetune_conservative_mri",
+        "task": "four_class",
+        "num_classes": 4,
+        "class_names": [
+          "Glioma",
+          "Meningioma",
+          "No Tumor",
+          "Pituitary"
+        ],
+        "protocol_fingerprint": "f6a8f2b2d16a6ded8bb97f497f1bc1dd19521a055c9493fef3d6f2eb3fb7bc5f",
+        "split_fingerprint": "4d82eff32527e98302313d521c1c99918aec314ce92f0a29b35e168860657fc0",
+        "selection_lock_sha256": "35e5deefaef7a8ffdf9409d83f021a1b68dc6e1c505d1709dd4546d74892030b",
+        "source_compact_checkpoint_sha256": "7207f4b4ebf019f27c235c6b18c58e3a032b209cc1b2af9f15d053bac60068fd",
+        "selected_seed": 123,
+        "selected_epoch": 11,
+        "loaded_model_revision": "5931719e67bbdb9737e363e781fb0c67687896bc"
+      }
+    },
+    "class_mapping": {
+      "0": "glioma_tumor",
+      "1": "meningioma_tumor",
+      "2": "no_tumor",
+      "3": "pituitary_tumor"
+    },
+    "processor": {
+      "class": "DINOv3ViTImageProcessorFast",
+      "crop_size": null,
+      "data_format": "channels_first",
+      "default_to_square": true,
+      "device": null,
+      "disable_grouping": null,
+      "do_center_crop": null,
+      "do_convert_rgb": null,
+      "do_normalize": true,
+      "do_pad": null,
+      "do_rescale": true,
+      "do_resize": true,
+      "image_mean": [
+        0.485,
+        0.456,
+        0.406
+      ],
+      "image_processor_type": "DINOv3ViTImageProcessorFast",
+      "image_std": [
+        0.229,
+        0.224,
+        0.225
+      ],
+      "input_data_format": null,
+      "pad_size": null,
+      "resample": 2,
+      "rescale_factor": 0.00392156862745098,
+      "return_tensors": null,
+      "size": {
+        "height": 224,
+        "width": 224
+      }
+    },
+    "cohort": {
+      "clean_root": "C:\\Users\\darji\\Downloads\\BRISC_2025_classification_cleaned (2)\\BRISC_2025_classification_cleaned",
+      "clean_manifest_fingerprint": "d483a218daccbaab53336860ce62c175e27418153fe058add6aa05e13ee267a0",
+      "split_fingerprint": "4d82eff32527e98302313d521c1c99918aec314ce92f0a29b35e168860657fc0",
+      "expected_clean_zip_sha256": "1283562ab51b3504f1da6ab7c2b4cdd8f47d5539e416e032b969b50e626b3496",
+      "partition_counts": {
+        "train": 3258,
+        "test": 990,
+        "validation": 515
+      },
+      "partition_phash_groups": {
+        "test": 870,
+        "train": 2501,
+        "validation": 418
+      },
+      "grouping_note": "pHash components are image-similarity groups, not patient identifiers."
+    },
+    "packages": {
+      "python": "3.12.9",
+      "platform": "Windows-11-10.0.26200-SP0",
+      "torch": "2.6.0+cu124",
+      "torchvision": "0.21.0+cu124",
+      "transformers": "4.57.6",
+      "numpy": "2.3.5",
+      "scipy": "1.17.0",
+      "scikit-learn": "1.6.1",
+      "pandas": "2.2.3",
+      "pillow": "12.0.0",
+      "matplotlib": "3.10.8",
+      "cuda": "12.4",
+      "cudnn": 90100,
+      "gpu": "NVIDIA GeForce RTX 3050 Ti Laptop GPU"
+    },
+    "code_commit": "96206e66900ad04e07d83a78aa0639c8c2af0f0f",
+    "code_version": {
+      "source_sha256": "1fd05b5c309f8671788048d55ed45f93fa89212363b34c4204ab7c01eedfe41f",
+      "git_commit": "96206e66900ad04e07d83a78aa0639c8c2af0f0f",
+      "xai_tree_dirty": true
+    },
+    "seeds": {
+      "random_baseline": "0..19 per image",
+      "bootstrap": 0,
+      "permutation": 0,
+      "cohort_split": 42
+    },
+    "insertion_deletion": {
+      "name": "Petsiuk-style insertion/deletion with an explicitly defined mean-colour substrate for deletion and a Gaussian-blur substrate for insertion",
+      "n_steps": 20,
+      "baseline": "petsiuk_style",
+      "score": "probability",
+      "batch_size": 4,
+      "blur": {
+        "type": "gaussian",
+        "kernel_size": 11,
+        "sigma": 5.0,
+        "padding": "reflect",
+        "space": "ImageNet-normalized input, per channel"
+      }
+    },
+    "statistics": {
+      "estimand": "theta = mean over images of the per-image paired difference (method A - method B)",
+      "effect_size": "sample theta (image-weighted mean paired difference)",
+      "ci": "class-stratified cluster bootstrap of theta: within each class, pHash components are resampled with replacement (2000 resamples, seed 0); theta recomputed as the mean over all images of the resampled components; 95% percentile interval",
+      "test": "two-sided paired sign-flip permutation of H0: theta = 0. Component sums of d_i are sign-flipped jointly; statistic |sum of component sums| = n|theta|; exact for <= 16 non-zero components, otherwise 20000 Monte Carlo draws (seed 0), p = (hits+1)/(draws+1)",
+      "multiplicity": "Holm within each metric family; family = all method pairs for one metric on one split",
+      "rejected_maps": "rejected maps are never scored; per-method intervals use that method's valid maps and each paired comparison uses the images where both maps are valid (count of excluded images reported per pair)",
+      "localization_metrics_restricted_to": "tumor images with a verified non-empty official mask",
+      "image_level_metrics": "tumor_region_confidence_drop and pointing_game_chance are method-independent and reported once per image, never in method comparisons",
+      "components": "every image must carry a real pHash component id; components must not span classes",
+      "interpretation": "Intervals capture variation across image-similarity groups. No patient identifiers are available, so components are not patients and the intervals are not patient-level uncertainty."
+    },
+    "eval_config": {
+      "split": "test",
+      "thresholds": {
+        "gradcam": 0.6,
+        "gradient_weighted_attention_rollout": 0.45,
+        "legrad": 0.6,
+        "occlusion": 0.35,
+        "random_baseline": 0.25,
+        "center_bias_baseline": 0.9,
+        "integrated_gradients": 0.1
+      },
+      "method_configs": {
+        "gradcam": {
+          "target_block": 10,
+          "variant": "gradcam"
+        },
+        "gradient_weighted_attention_rollout": {
+          "start_layer": 0
+        },
+        "legrad": {
+          "start_layer": 11
+        },
+        "occlusion": {
+          "patch_size": 8,
+          "stride": 4,
+          "batch_size": 8,
+          "baseline": "blur",
+          "mask_shape": "square",
+          "score": "logit"
+        },
+        "random_baseline": {
+          "seed": 0,
+          "resolution": "patch"
+        },
+        "center_bias_baseline": {
+          "sigma_frac": 0.25
+        },
+        "integrated_gradients": {
+          "baseline": "blur",
+          "schedule": "power3",
+          "steps": 256,
+          "batch_size": 4,
+          "rtol": 0.05,
+          "atol": 0.01,
+          "enforce_completeness": true
+        }
+      }
+    }
+  }
+}

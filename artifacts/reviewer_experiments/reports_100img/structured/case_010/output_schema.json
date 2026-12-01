@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "model_prediction",
+    "prediction_confidence",
+    "explanation_summary",
+    "agreement_between_xai_methods",
+    "important_limitations",
+    "research_use_warning"
+  ],
+  "properties": {
+    "model_prediction": {
+      "type": "string",
+      "enum": [
+        "glioma_tumor",
+        "meningioma_tumor",
+        "no_tumor",
+        "pituitary_tumor"
+      ],
+      "description": "Exact predicted class identifier from the 4 valid classes."
+    },
+    "prediction_confidence": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1.0,
+      "description": "Numeric predicted-class probability in [0.0, 1.0] (not a string)."
+    },
+    "explanation_summary": {
+      "type": "string",
+      "minLength": 10,
+      "description": "Summarize classifier output, exact XAI methods applied, deletion/insertion AUCs, and comparison against reference baselines."
+    },
+    "agreement_between_xai_methods": {
+      "type": "string",
+      "minLength": 10,
+      "description": "Report ONLY pre-computed pairwise map agreement (Spearman r, top-10%/top-20% IoU) or state 'unavailable'/'not computed'."
+    },
+    "important_limitations": {
+      "type": "string",
+      "minLength": 10,
+      "description": "State non-causal caveats, rollout specificity distinction, missing/unavailable metrics, and whether visual inputs were supplied."
+    },
+    "research_use_warning": {
+      "type": "string",
+      "minLength": 10,
+      "description": "Explicit disclaimer that this is a model explanation summary for research use only, not a clinical report."
+    }
+  }
+}

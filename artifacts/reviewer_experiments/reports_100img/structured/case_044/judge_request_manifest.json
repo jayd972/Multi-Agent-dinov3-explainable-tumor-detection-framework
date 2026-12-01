@@ -1,0 +1,11 @@
+{
+  "judge_role_description": "cross-provider automated factual consistency judge",
+  "requested_judge_model": "claude-code",
+  "returned_judge_model": "claude-sonnet-4-6",
+  "judge_provider": "anthropic_claude_code",
+  "judge_timestamp": "2026-11-28T00:00:00+00:00",
+  "deterministic_checker_sent_to_judge": false,
+  "true_class_sent_to_judge": false,
+  "mask_metrics_sent_to_judge": false,
+  "images_in_judge_payload": []
+}

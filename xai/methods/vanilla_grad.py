@@ -15,6 +15,8 @@ from PIL import Image
 
 from xai.methods._common import finish, predict_from_pixels
 
+VANILLA_DEFAULTS = {"smooth_samples": 1, "noise_sigma": 0.0}
+
 
 def run_vanilla_gradient(
     model,
@@ -25,7 +27,7 @@ def run_vanilla_gradient(
     mask: np.ndarray | None = None,
     pil: Image.Image | None = None,
 ):
-    cfg = {"smooth_samples": 1, "noise_sigma": 0.0, **(config or {})}
+    cfg = {**VANILLA_DEFAULTS, **(config or {})}
     t0 = time.time()
     pred, probs = predict_from_pixels(model, pixel_values)
     n = max(1, int(cfg["smooth_samples"]))

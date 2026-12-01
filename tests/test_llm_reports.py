@@ -15,7 +15,7 @@ def _evidence(mode="structured"):
         image_id="case0",
         predicted_class="glioma_tumor",
         probabilities=[0.9, 0.05, 0.03, 0.02],
-        methods=["gradcam", "chefer_attribution"],
+        methods=["gradcam", "gradient_weighted_attention_rollout"],
         metrics={"dice": None, "note": "MASK_UNAVAILABLE"},
         mode=mode,
     )
@@ -27,6 +27,8 @@ def test_prompt_storage_and_schema():
     assert "glioma_tumor" in user
     assert "You are a technical writer" in SYSTEM_PROMPT
     assert "research_use_warning" in OUTPUT_SCHEMA["required"]
+    assert OUTPUT_SCHEMA["properties"]["prediction_confidence"]["type"] == "number"
+    assert OUTPUT_SCHEMA["additionalProperties"] is False
 
 
 def test_offline_report_schema_and_no_anatomy():
@@ -73,7 +75,7 @@ def test_mocked_openai_never_called(tmp_path, monkeypatch):
 def test_mocked_real_path(tmp_path, monkeypatch):
     fake = json.dumps(offline_template_report(_evidence()))
 
-    def fake_call(system, user, images, model, temperature, max_tokens):
+    def fake_call(system, user, images, model, temperature, max_tokens, provider="openai", json_mode=True):
         return fake, "resp_test", model
 
     monkeypatch.setattr("reports.generator._openai_call", fake_call)

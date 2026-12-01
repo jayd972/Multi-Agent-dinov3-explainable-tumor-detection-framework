@@ -30,6 +30,7 @@ else:
 
 class ExplainReq(BaseModel):
     images: List[Optional[str]]  # file paths, can contain None
+    labels: List[str] = []       # one label per image, same order
     prediction: dict             # {"index": int, "name": str, "prob": float}
     topk: List[dict]             # [{"name": str, "prob": float}, ...]
     out_txt: Optional[str] = None
@@ -56,13 +57,13 @@ def explain_results(req: ExplainReq):
         imgs = [p for p in req.images if p]
         content = [{"type": "text", "text":
             "You are a cautious assistant for tumor image analysis. "
-            "Use plain language. This is a medical diagnosis. "
+            "Use plain language. This is NOT a medical diagnosis; it explains how a research model reached its output. "
             "Describe what each visualization suggests about the model reasoning. "
             f"Predicted class: {req.prediction.get('name')} with probability {req.prediction.get('prob'):.3f}. "
             f"Top scores: " + ", ".join([f"{t['name']}: {t['prob']:.3f}" for t in req.topk])
         }]
 
-        labels = ["Attention rollout", "Gradient saliency", "DeepDream", "Probabilities", "Lucent class direction"]
+        labels = list(req.labels) + [f"Figure {i + 1}" for i in range(len(req.labels), len(req.images))]
         for label, p in zip(labels, req.images):
             if p and Path(p).exists():
                 content.append({"type": "text", "text": f"{label}:"})

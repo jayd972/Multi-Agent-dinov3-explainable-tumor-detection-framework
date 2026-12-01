@@ -1,0 +1,125 @@
+{
+  "methods": [
+    "gradcam",
+    "gradient_weighted_attention_rollout",
+    "legrad",
+    "occlusion",
+    "random_baseline",
+    "center_bias_baseline",
+    "integrated_gradients"
+  ],
+  "method_plan": {
+    "required": [
+      "gradcam",
+      "gradient_weighted_attention_rollout",
+      "legrad",
+      "occlusion",
+      "random_baseline",
+      "center_bias_baseline"
+    ],
+    "supplementary": [
+      "integrated_gradients"
+    ],
+    "evaluated": [
+      "gradcam",
+      "gradient_weighted_attention_rollout",
+      "legrad",
+      "occlusion",
+      "random_baseline",
+      "center_bias_baseline",
+      "integrated_gradients"
+    ],
+    "integrated_gradients_role": "supplementary"
+  },
+  "max_rejection_rate": 0.05,
+  "method_configs": {
+    "gradcam": {
+      "target_block": 10,
+      "variant": "gradcam"
+    },
+    "gradient_weighted_attention_rollout": {
+      "start_layer": 0
+    },
+    "legrad": {
+      "start_layer": 11
+    },
+    "occlusion": {
+      "patch_size": 8,
+      "stride": 4,
+      "batch_size": 8,
+      "baseline": "blur",
+      "mask_shape": "square",
+      "score": "logit"
+    },
+    "random_baseline": {
+      "seed": 0,
+      "resolution": "patch"
+    },
+    "center_bias_baseline": {
+      "sigma_frac": 0.25
+    },
+    "integrated_gradients": {
+      "baseline": "blur",
+      "schedule": "power3",
+      "steps": 256,
+      "batch_size": 4,
+      "rtol": 0.05,
+      "atol": 0.01,
+      "enforce_completeness": true
+    }
+  },
+  "thresholds": {
+    "gradcam": 0.6,
+    "gradient_weighted_attention_rollout": 0.45,
+    "legrad": 0.6,
+    "occlusion": 0.35,
+    "random_baseline": 0.25,
+    "center_bias_baseline": 0.9,
+    "integrated_gradients": 0.1
+  },
+  "threshold_fingerprint": "5ad0d257323118cfc7b05da3654ced7272c24e6366b7ae1eeb67e3f47f58bc09",
+  "selection_files_sha256": {
+    "ig_steps": "c6c43b0d5dc718d2ea4042972205a300cc2bafa3b51db8c38a782082c56e683e",
+    "occlusion": "da1705a179e456463d6824d7a6a5567d8878fa5e4e273e64fb5f80ea0e5b6b96",
+    "legrad_layers": "9620d9f54fee0f97f53f04677383745615edfaa84e765181cebc20d7315665ed",
+    "thresholds": "5ad0d257323118cfc7b05da3654ced7272c24e6366b7ae1eeb67e3f47f58bc09"
+  },
+  "checkpoint_sha256": "afc83efba01f3deea8099c8ced855f4307f1e004fa823a9ec5d11bbae4165998",
+  "model_id": "facebook/dinov3-vitb16-pretrain-lvd1689m",
+  "model_revision": "5931719e67bbdb9737e363e781fb0c67687896bc",
+  "processor_settings_digest": "00c807533781960ec545189665b823da6d8080ad4ee6c9fc8dabf5dd30741745",
+  "cohort_fingerprint": "f0c71c2c21273f258a6edec88e77467e91f926e466024b2d313594deb443998e",
+  "code_source_sha256": "1fd05b5c309f8671788048d55ed45f93fa89212363b34c4204ab7c01eedfe41f",
+  "metric_protocol": {
+    "insertion_deletion": {
+      "n_steps": 20,
+      "baseline": "petsiuk_style",
+      "score": "probability",
+      "batch_size": 4
+    },
+    "mask_resampling": "Official BRISC mask binarized at value >= 128 at native resolution (the manifest's foreground definition), then resized to 224x224 with nearest-neighbour interpolation. The DINOv3 image processor resizes to 224x224 without cropping, so mask and input pixels are aligned. Attribution maps are bilinearly upsampled to 224x224.",
+    "normalization_before_threshold": "min-max per map, binarize at >= threshold",
+    "map_size": 224,
+    "random_repeats": 20
+  },
+  "statistics": {
+    "estimand": "theta = mean over images of the per-image paired difference (method A - method B)",
+    "effect_size": "sample theta (image-weighted mean paired difference)",
+    "ci": "class-stratified cluster bootstrap of theta: within each class, pHash components are resampled with replacement (2000 resamples, seed 0); theta recomputed as the mean over all images of the resampled components; 95% percentile interval",
+    "test": "two-sided paired sign-flip permutation of H0: theta = 0. Component sums of d_i are sign-flipped jointly; statistic |sum of component sums| = n|theta|; exact for <= 16 non-zero components, otherwise 20000 Monte Carlo draws (seed 0), p = (hits+1)/(draws+1)",
+    "multiplicity": "Holm within each metric family; family = all method pairs for one metric on one split",
+    "rejected_maps": "rejected maps are never scored; per-method intervals use that method's valid maps and each paired comparison uses the images where both maps are valid (count of excluded images reported per pair)",
+    "localization_metrics_restricted_to": "tumor images with a verified non-empty official mask",
+    "image_level_metrics": "tumor_region_confidence_drop and pointing_game_chance are method-independent and reported once per image, never in method comparisons",
+    "components": "every image must carry a real pHash component id; components must not span classes",
+    "interpretation": "Intervals capture variation across image-similarity groups. No patient identifiers are available, so components are not patients and the intervals are not patient-level uncertainty."
+  },
+  "frozen_digest": "d025caff6338b93344905cb164671f9a745d5fc62cb1e93a59e55e5403c6ab40",
+  "frozen_at": "2026-11-08T00:04:25-0800",
+  "code_version": {
+    "source_sha256": "1fd05b5c309f8671788048d55ed45f93fa89212363b34c4204ab7c01eedfe41f",
+    "git_commit": "96206e66900ad04e07d83a78aa0639c8c2af0f0f",
+    "xai_tree_dirty": true
+  },
+  "rule": "the test run refuses to start unless the recomputed settings match frozen_digest"
+}

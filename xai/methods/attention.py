@@ -37,11 +37,13 @@ def run_attention_rollout(
     mask: np.ndarray | None = None,
     pil: Image.Image | None = None,
 ):
-    """Abnar & Zuidema rollout with residual identity and row normalization.
+    """Abnar & Zuidema rollout: (A + I), row normalization, later layers multiplied on the left.
 
     Not class-specific. target_class is recorded but does not change the map.
     """
-    cfg = {"head_fusion": "mean", "discard_first_layers": 0, **(config or {})}
+    from xai.methods.rollout import ROLLOUT_DEFAULTS, _patch_row, rollout_product
+
+    cfg = {**ROLLOUT_DEFAULTS, **(config or {})}
     t0 = time.time()
     backend_note = force_eager_attention(model.backbone)
     pred, probs = predict_from_pixels(model, pixel_values)
@@ -51,19 +53,10 @@ def run_attention_rollout(
     if attns is None or len(attns) == 0:
         raise RuntimeError("Attention rollout requires eager attentions")
 
-    start = min(max(int(cfg["discard_first_layers"]), 0), len(attns) - 1)
-    rollout = None
-    for layer_attn in attns[start:]:
-        A = _fuse_heads(layer_attn[0], cfg["head_fusion"])
-        tokens = A.shape[-1]
-        A = A + torch.eye(tokens, device=A.device, dtype=A.dtype)
-        A = A / A.sum(dim=-1, keepdim=True).clamp_min(1e-8)
-        rollout = A if rollout is None else rollout @ A
-
-    n_reg = num_register_tokens(model.backbone)
-    patch = rollout[0, 1 + n_reg :].detach().cpu().float().numpy()
-    gh, gw = patch_grid(patch.size, image_size(model.backbone), patch_size(model.backbone))
-    heat = patch.reshape(gh, gw)
+    start = int(cfg["start_layer"])
+    fused = [_fuse_heads(a[0], cfg["head_fusion"]) for a in attns]
+    rollout = rollout_product(fused, start_layer=start, add_identity=True, row_normalize=True)
+    heat, _layout = _patch_row(rollout, model.backbone, pixel_values)
     row_sums = rollout.sum(dim=-1).detach().cpu().numpy()
     h = w = pixel_values.shape[-1]
     return finish(
@@ -76,9 +69,10 @@ def run_attention_rollout(
         input_hw=(h, w),
         config={
             "head_fusion": cfg["head_fusion"],
-            "discard_first_layers": start,
+            "start_layer": start,
             "class_specific": False,
-            "row_normalization": "verified",
+            "multiplication_order": "later layers on the left (official attention_flow / compute_rollout_attention)",
+            "row_normalization": True,
             "residual_identity": True,
             "row_sum_mean": float(np.mean(row_sums)),
             "token_layout": token_layout(model.backbone, int(rollout.shape[0])),

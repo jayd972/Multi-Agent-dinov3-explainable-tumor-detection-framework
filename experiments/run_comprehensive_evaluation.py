@@ -37,7 +37,7 @@ from xai.masks import find_mask_for_image
 
 # Outputs directory
 OUT_DIR = PROJECT_ROOT / "artifacts" / "reviewer_experiments" / "reporter_evaluation"
-OUT_DIR.mkdir(parents=True, exist_ok=True)
+MANIFEST_PATH = PROJECT_ROOT / "artifacts" / "explain" / "by_image" / "attention_saliency_manifest.csv"
 
 # Cache files
 JUDGE_CACHE_PATH = OUT_DIR / "llm_judge_cache.json"
@@ -89,6 +89,7 @@ class LLMJudge:
                 print("Failed to load judge cache. Starting fresh.")
 
     def save_cache(self):
+        JUDGE_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
         JUDGE_CACHE_PATH.write_text(json.dumps(self.cache, indent=2), encoding="utf-8")
 
     def query_judge(self, case_id: str, report_text: str, true_class: str, dino_pred: str, confidence: float, has_mask: bool) -> Dict[str, Any]:
@@ -204,12 +205,12 @@ def run_evaluation():
     print("RUNNING COMPREHENSIVE DINOv3 REPORT EVALUATION")
     print("=" * 80)
     
-    # Load manifest
-    manifest_path = PROJECT_ROOT / "artifacts" / "explain" / "by_image" / "attention_saliency_manifest.csv"
+    manifest_path = MANIFEST_PATH
     if not manifest_path.exists():
         print(f"CRITICAL ERROR: Manifest file not found at {manifest_path}")
         sys.exit(1)
-        
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+
     df = pd.read_csv(manifest_path)
     print(f"Loaded manifest with {len(df)} images.")
     
@@ -272,7 +273,6 @@ def run_evaluation():
             mode="multimodal",
             mri_path=mri_path,
             xai_image_paths=xai_paths,
-            true_class=true_cls
         )
         
         # Run/Load report

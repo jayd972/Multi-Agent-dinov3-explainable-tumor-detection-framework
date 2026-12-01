@@ -145,7 +145,7 @@ def process_single_row(row: pd.Series) -> list:
     # Base prompt text
     text_prompt = (
         "You are a cautious assistant for tumor image analysis. "
-        "Use plain language. This is a medical diagnosis. "
+        "Use plain language. This is NOT a medical diagnosis; it explains how a research model reached its output. "
         "Describe what each visualization suggests about the model reasoning. "
         f"Predicted class: {pred_class} with probability {confidence:.3f}. "
         f"Top scores: " + ", ".join([f"{t['name']}: {t['prob']:.3f}" for t in topk])

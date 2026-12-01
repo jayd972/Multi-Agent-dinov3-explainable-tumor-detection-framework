@@ -1,0 +1,23 @@
+{
+  "partition": "validation",
+  "n_images": 515,
+  "n_tumor_images": 372,
+  "n_tumor_images_with_verified_mask": 372,
+  "expected": {
+    "n_images": 515,
+    "n_tumor": 372
+  },
+  "pairing_source": "C:\\Users\\darji\\Downloads\\BRISC_2025_classification_cleaned (2)\\BRISC_2025_classification_cleaned\\cleaning_metadata\\segmentation_manifest.csv",
+  "segmentation_manifest_sha256": "b1371a5be086a2bff721cb9d25c4fe7a9494fc78ca582498f83ba441d5c071b4",
+  "files_verified": true,
+  "checks": [
+    "exactly one manifest row per tumor image with identical split and filename stem",
+    "no manifest row for no_tumor images",
+    "classification image SHA-256 == segmentation_manifest == clean_manifest",
+    "segmentation image SHA-256 == manifest; decoded pixels identical to the classification image",
+    "mask SHA-256 == manifest; mode and dimensions match; binarized values and foreground (>= 128) == manifest; foreground > 0",
+    "every image has a phash_ component id; no component spans classes"
+  ],
+  "n_components": 418,
+  "masks_used_for_training": false
+}

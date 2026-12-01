@@ -21,12 +21,31 @@ DEFAULT_IMAGE_ROOTS = [
 ]
 
 def _mask_search_roots() -> list[Path]:
+    # One or more folders separated by os.pathsep (";" on Windows), e.g. train and test mask folders.
     env = os.environ.get("BRISC_MASK_ROOT", "").strip()
-    roots = []
-    if env:
-        roots.append(Path(env))
+    roots = [Path(p.strip()) for p in env.split(os.pathsep) if p.strip()]
+    try:
+        from xai.cohort import clean_root
+
+        root = clean_root()
+        roots.extend(
+            [
+                root / "segmentation_task" / "test" / "masks",
+                root / "segmentation_task" / "train" / "masks",
+            ]
+        )
+    except Exception:
+        pass
     roots.extend(
         [
+            Path(
+                r"C:\Users\darji\Downloads\BRISC_2025_classification_cleaned (2)"
+                r"\BRISC_2025_classification_cleaned\segmentation_task\test\masks"
+            ),
+            Path(
+                r"C:\Users\darji\Downloads\BRISC_2025_classification_cleaned (2)"
+                r"\BRISC_2025_classification_cleaned\segmentation_task\train\masks"
+            ),
             Path(r"C:\Users\darji\Downloads\BT_Images\segmentation_task\test\masks"),
             Path(r"C:\Users\darji\Downloads\BT_Images\segmentation_task\train\masks"),
             Path(r"C:\Users\darji\Downloads\brisc2025\segmentation_task\test\masks"),
@@ -43,36 +62,40 @@ def discover_mask_dir() -> Optional[Path]:
     return None
 
 
+class AmbiguousMaskError(RuntimeError):
+    pass
+
+
 def find_mask_for_image(image_path: Path) -> Optional[Path]:
+    """Display-only lookup by filename stem. Paper runs pair masks via `xai.integrity` (manifest) instead.
+
+    Raises `AmbiguousMaskError` if the stem matches more than one distinct file.
+    """
     stem = Path(image_path).stem
-    for mask_dir in _mask_search_roots():
-        if not mask_dir.exists():
-            continue
-        cand = mask_dir / f"{stem}.png"
-        if cand.exists():
-            return cand
     parent = Path(image_path).parent
-    for cand in (
+    candidates = [d / f"{stem}.png" for d in _mask_search_roots()] + [
         parent / f"{stem}.png",
         parent.parent / "masks" / f"{stem}.png",
         parent.parent.parent / "masks" / f"{stem}.png",
         parent.parent.parent / "segmentation_task" / "test" / "masks" / f"{stem}.png",
         parent.parent.parent / "segmentation_task" / "train" / "masks" / f"{stem}.png",
-    ):
-        if cand.exists():
-            return cand
-    return None
+    ]
+    found = list(dict.fromkeys(c.resolve() for c in candidates if c.is_file()))
+    if len(found) > 1:
+        raise AmbiguousMaskError(f"{stem}: {len(found)} candidate masks {[str(f) for f in found]}")
+    return found[0] if found else None
 
 
 def load_mask(image_path: Path, size: Optional[tuple[int, int]] = None) -> Optional[np.ndarray]:
     mask_path = find_mask_for_image(image_path)
     if mask_path is None:
         return None
-    mask = Image.open(mask_path).convert("L")
+    from xai.integrity import binarize_mask
+
+    binary = binarize_mask(np.array(Image.open(mask_path).convert("L")))
     if size is not None:
-        mask = mask.resize(size, Image.NEAREST)
-    arr = np.array(mask)
-    return (arr > 0).astype(np.uint8)
+        binary = (np.array(Image.fromarray(binary * 255).resize(size, Image.NEAREST)) > 0).astype(np.uint8)
+    return binary
 
 
 def mask_status() -> dict:

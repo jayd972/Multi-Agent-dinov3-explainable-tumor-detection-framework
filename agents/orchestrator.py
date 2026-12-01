@@ -1,5 +1,5 @@
 from utils.io import read_json
-from utils.paths import FEATS, MODELS, METRICS, EXPLAIN, O1, DREAM, REPORTS
+from utils.paths import FEATS, MODELS, METRICS, EXPLAIN, O1, REPORTS
 from agents.modeler_client import extract_features, train_probe, eval_probe, finetune_model
 from agents.explainer_client import lucent_prototypes, o2_grid, deepdream, explain_image
 from agents.reporter_client import explain_results
@@ -189,7 +189,7 @@ def run_pipeline(cfg: dict):
             do_probs=single_cfg.get("do_probs", True),
             do_lucent=single_cfg.get("do_lucent", True),
             do_occlusion=single_cfg.get("do_occlusion", True),
-            lucent_iters=single_cfg.get("lucent_iters", 256),
+            lucent_iters=single_cfg.get("lucent_iters", 512),
             occlusion_patch_size=single_cfg.get("occlusion_patch_size", 16),
             occlusion_stride=single_cfg.get("occlusion_stride", 8)
         )
@@ -202,10 +202,11 @@ def run_pipeline(cfg: dict):
             rep_dir.mkdir(parents=True, exist_ok=True)
             rep_out_path = rep_dir / f"{Path(img_path).stem}_report.txt"
             try:
+                # Reporter sees only the quantitatively evaluated primary maps + class probabilities.
                 report_out = explain_results(
                     REPORTER,
-                    images=[out.get("attn_rollout_png"), out.get("grad_saliency_png"),
-                            out.get("dream_png"), out.get("probs_png"), out.get("lucent_png")],
+                    images=out.get("reporter_images") or [],
+                    labels=out.get("reporter_labels") or [],
                     prediction=out.get("prediction"),
                     topk=out.get("topk"),
                     out_txt=str(rep_out_path),

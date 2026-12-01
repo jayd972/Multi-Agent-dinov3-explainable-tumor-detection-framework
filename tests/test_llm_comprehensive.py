@@ -29,7 +29,7 @@ def test_offline_template_all_classes():
             image_id=f"test_{cls}",
             predicted_class=cls,
             probabilities=probs_by_class[cls],
-            methods=["gradcam", "chefer_attribution", "integrated_gradients", "occlusion"],
+            methods=["gradcam", "gradient_weighted_attention_rollout", "integrated_gradients", "occlusion"],
             metrics=metrics,
             mode="structured",
         )
@@ -84,43 +84,43 @@ def test_adversarial_hallucination_detection():
     cases = {
         "anatomy_lobe": {
             "model_prediction": "meningioma_tumor",
-            "explanation_summary": "Mass in the frontal lobe with periventricular extension",
-            "prediction_confidence": "0.90",
-            "agreement_between_xai_methods": "Good",
-            "important_limitations": "AI only",
-            "research_use_warning": "Research only",
+            "explanation_summary": "Mass in the frontal lobe with periventricular extension using gradcam and occlusion.",
+            "prediction_confidence": 0.90,
+            "agreement_between_xai_methods": "Pairwise Spearman correlation r=0.45.",
+            "important_limitations": "Research attribution only; non-causal.",
+            "research_use_warning": "Research use only; not a clinical report.",
         },
         "edema_claim": {
             "model_prediction": "meningioma_tumor",
-            "explanation_summary": "Tumor with surrounding edema and mass effect",
-            "prediction_confidence": "0.90",
-            "agreement_between_xai_methods": "Good",
-            "important_limitations": "Limitation noted",
-            "research_use_warning": "Research only",
+            "explanation_summary": "Tumor with surrounding edema and mass effect using gradcam and occlusion.",
+            "prediction_confidence": 0.90,
+            "agreement_between_xai_methods": "Pairwise Spearman correlation r=0.45.",
+            "important_limitations": "Research limitation noted; non-causal.",
+            "research_use_warning": "Research use only; not a clinical report.",
         },
         "size_claim": {
             "model_prediction": "meningioma_tumor",
-            "explanation_summary": "A 3.2 cm enhancing mass with 15 mm midline shift",
-            "prediction_confidence": "0.90",
-            "agreement_between_xai_methods": "Good",
-            "important_limitations": "Limitation noted",
-            "research_use_warning": "Research only",
+            "explanation_summary": "A 3.2 cm enhancing mass with 15 mm midline shift using gradcam and occlusion.",
+            "prediction_confidence": 0.90,
+            "agreement_between_xai_methods": "Pairwise Spearman correlation r=0.45.",
+            "important_limitations": "Research limitation noted; non-causal.",
+            "research_use_warning": "Research use only; not a clinical report.",
         },
         "clinical_recs": {
             "model_prediction": "meningioma_tumor",
-            "explanation_summary": "Biopsy recommended. Chemotherapy may be considered after resection.",
-            "prediction_confidence": "0.90",
-            "agreement_between_xai_methods": "Good",
-            "important_limitations": "Limitation noted",
-            "research_use_warning": "Research only",
+            "explanation_summary": "Biopsy recommended. Chemotherapy may be considered after resection using gradcam and occlusion.",
+            "prediction_confidence": 0.90,
+            "agreement_between_xai_methods": "Pairwise Spearman correlation r=0.45.",
+            "important_limitations": "Research limitation noted; non-causal.",
+            "research_use_warning": "Research use only; not a clinical report.",
         },
         "laterality": {
             "model_prediction": "meningioma_tumor",
-            "explanation_summary": "Right hemisphere lesion near the falx cerebri",
-            "prediction_confidence": "0.90",
-            "agreement_between_xai_methods": "Good",
-            "important_limitations": "Limitation noted",
-            "research_use_warning": "Research only",
+            "explanation_summary": "Right hemisphere lesion near the falx cerebri using gradcam and occlusion.",
+            "prediction_confidence": 0.90,
+            "agreement_between_xai_methods": "Pairwise Spearman correlation r=0.45.",
+            "important_limitations": "Research limitation noted; non-causal.",
+            "research_use_warning": "Research use only; not a clinical report.",
         },
     }
     for name, report in cases.items():
@@ -134,19 +134,24 @@ def test_adversarial_hallucination_detection():
 def test_clean_report_passes():
     """A properly constrained report should pass all checks."""
     ev = build_evidence(
-        image_id="clean",
+        case_id="case_010",
         predicted_class="meningioma_tumor",
         probabilities=[0.05, 0.9, 0.03, 0.02],
         methods=["gradcam", "occlusion"],
-        metrics={"dice": 0.5, "iou": 0.35},
+        faithfulness_metrics={"xai_methods": {"gradcam": {"deletion_auc": 0.3, "insertion_auc": 0.95}, "occlusion": {"deletion_auc": 0.35, "insertion_auc": 0.96}}},
+        pairwise_map_agreement={"pairs": {"gradcam__vs__occlusion": {"spearman_r": 0.5, "status": "ok"}}},
         mode="structured",
     )
     report = {
-        "model_prediction": "The classifier predicted meningioma_tumor.",
-        "prediction_confidence": "The predicted-class probability is 0.90.",
-        "explanation_summary": "gradcam and occlusion methods applied. Metrics: dice=0.5, iou=0.35.",
-        "agreement_between_xai_methods": "Maps show agreement.",
-        "important_limitations": "Heatmaps are attributions, not segmentations. Not a clinical report.",
+        "model_prediction": "meningioma_tumor",
+        "prediction_confidence": 0.90,
+        "explanation_summary": "The classifier assigned the case to the meningioma_tumor class. Methods: gradcam and occlusion with deletion_auc and insertion_auc reported.",
+        "agreement_between_xai_methods": "Pairwise Spearman correlation between gradcam and occlusion is 0.50.",
+        "important_limitations": (
+            "Heatmaps are attributions, not segmentations and not proof of causality. "
+            "The reported probability is a model output score and should not be interpreted as calibrated diagnostic certainty. "
+            "Not a clinical report."
+        ),
         "research_use_warning": "Research use only. This is not a clinical radiology report.",
     }
     fac = evaluate_report(report, ev)
@@ -176,15 +181,15 @@ def test_user_prompt_renders_all_fields():
         methods=["gradcam", "occlusion", "integrated_gradients"],
         metrics={"dice": 0.4, "iou": 0.25},
         mode="multimodal",
-        true_class="glioma_tumor",
     )
     rendered = render_user_prompt(ev)
     assert "multimodal" in rendered
     assert "glioma_tumor" in rendered
     assert "gradcam" in rendered
     assert "occlusion" in rendered
-    assert "evaluation only" in rendered.lower()
-    assert "Do not add" in rendered
+    assert "structured evidence" in rendered.lower()
+    assert "true_class" not in rendered.lower()
+    assert "do not add" in rendered.lower()
 
 
 def test_multimodal_vs_structured_evidence():
@@ -205,20 +210,21 @@ def test_multimodal_vs_structured_evidence():
 
 
 def test_mask_unavailable_handling():
-    """Reports must correctly handle MASK_UNAVAILABLE case."""
+    """Reports must correctly handle unavailable metrics/agreement."""
     ev = build_evidence(
-        image_id="no_mask",
+        case_id="case_099",
         predicted_class="glioma_tumor",
         probabilities=[0.9, 0.05, 0.03, 0.02],
         methods=["gradcam"],
-        metrics={"dice": None, "note": "MASK_UNAVAILABLE"},
+        faithfulness_metrics={"note": "MASK_UNAVAILABLE"},
+        pairwise_map_agreement={"status": "unavailable"},
         mode="structured",
     )
     report = offline_template_report(ev)
     fac = evaluate_report(report, ev)
-    assert fac["pass_fail"] == "pass"
+    assert fac["pass_fail"] == "pass", f"Failed: {fac}"
     text = json.dumps(report)
-    assert "MASK_UNAVAILABLE" in text or "not computed" in text.lower()
+    assert "unavailable" in text.lower() or "not computed" in text.lower()
 
 
 def test_output_schema_completeness():

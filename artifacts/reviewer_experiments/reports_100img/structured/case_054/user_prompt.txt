@@ -1,0 +1,21 @@
+Report purpose: inference_explanation
+Mode: structured
+
+Structured evidence (validated input):
+- case_id: case_054
+- predicted_class: no_tumor
+- class_probabilities: {'glioma_tumor': 7.534784e-17, 'meningioma_tumor': 1.9817052e-12, 'no_tumor': 1.0, 'pituitary_tumor': 9.433359e-13}
+- xai_methods_included: ['gradient_weighted_attention_rollout', 'legrad', 'occlusion']
+- faithfulness_metrics: {'xai_methods': {'gradient_weighted_attention_rollout': {'deletion_auc': 0.8158, 'insertion_auc': 1.0, 'status': 'OK', 'deletion_strictly_lower_than_both_baselines': False, 'insertion_strictly_higher_than_both_baselines': False}, 'legrad': {'deletion_auc': 0.8269, 'insertion_auc': 0.9922, 'status': 'OK', 'deletion_strictly_lower_than_both_baselines': False, 'insertion_strictly_higher_than_both_baselines': False}, 'occlusion': {'deletion_auc': 0.8374, 'insertion_auc': 1.0, 'status': 'OK', 'deletion_strictly_lower_than_both_baselines': False, 'insertion_strictly_higher_than_both_baselines': False}}, 'reference_baselines': {'random_baseline': {'deletion_auc': 0.7984, 'insertion_auc': 1.0}, 'center_bias_baseline': {'deletion_auc': 0.8428, 'insertion_auc': 0.9991}}}
+- pairwise_map_agreement: {'specification': {'resolution': [224, 224], 'metrics': ['spearman_r', 'top_10pct_iou', 'top_20pct_iou'], 'invalid_constant_handling': "return 'unavailable', never 0.0", 'subjective_labels_prohibited': True}, 'map_validity': {'gradient_weighted_attention_rollout': 'ok', 'legrad': 'ok', 'occlusion': 'ok'}, 'pairs': {'gradient_weighted_attention_rollout__vs__legrad': {'spearman_r': 0.5635, 'top_10pct_iou': 0.1376, 'top_20pct_iou': 0.2328, 'status': 'ok'}, 'gradient_weighted_attention_rollout__vs__occlusion': {'spearman_r': 0.1407, 'top_10pct_iou': 0.0585, 'top_20pct_iou': 0.1232, 'status': 'ok'}, 'legrad__vs__occlusion': {'spearman_r': 0.2372, 'top_10pct_iou': 0.076, 'top_20pct_iou': 0.1332, 'status': 'ok'}}}
+- method_descriptions: {'gradient_weighted_attention_rollout': 'gradient_weighted_attention_rollout: per block, head-mean of ReLU(gradient x attention) with respect to the target-class logit, propagated as R <- (I + A) R. Class-specific attribution (unlike plain ungradiented attention_rollout), but NOT exact Chefer (CVPR 2021) relevance, NOT AttnLRP, and NOT causal proof.', 'legrad': "legrad: ReLU of the gradient of each layer's class score with respect to its attention map, averaged over heads, queries and the validation-selected layers; patch columns only.", 'occlusion': 'occlusion: drop in the target-class logit when a region is masked; only regions whose occlusion lowers the logit (supportive regions) appear in the map.'}
+- original_mri_included: False
+- xai_images_included: False
+- xai_image_files_ordered: []
+
+Write the strict JSON object now. Check before responding:
+(1) ONLY the 6 specified keys, with prediction_confidence as a JSON number in [0, 1].
+(2) EVERY occurrence of every XAI method uses exact lowercase snake_case (never "Gradient_weighted_attention_rollout", "Legrad", or "Occlusion").
+(3) explanation_summary explicitly reports exact deletion_auc and insertion_auc for all XAI methods AND compares them against random_baseline and center_bias_baseline accurately.
+(4) important_limitations includes: (a) rollout class-specificity nuance & non-causality, (b) "The reported probability is a model output score and should not be interpreted as calibrated diagnostic certainty.", and (c) the required visual input limitation (never claiming "allowing visual confirmation").
+(5) Do not add unsupported medical or diagnostic claims.

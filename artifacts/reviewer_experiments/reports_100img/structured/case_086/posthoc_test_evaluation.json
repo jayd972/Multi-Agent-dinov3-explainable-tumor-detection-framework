@@ -1,0 +1,51 @@
+{
+  "report_purpose": "POST_HOC_TEST_SET_EVALUATION",
+  "warning": "Contains ground-truth labels and segmentation mask metrics. NEVER sent to inference generator or judge.",
+  "image_id": "brisc2025_test_00906_pi_co_t1",
+  "true_class": "pituitary_tumor",
+  "predicted_class": "pituitary_tumor",
+  "correct_prediction": true,
+  "mask_available": true,
+  "per_method": {
+    "gradient_weighted_attention_rollout": {
+      "dice": 0.1752,
+      "iou": 0.096,
+      "pointing_game": 1.0,
+      "deletion_auc": 0.7775,
+      "insertion_auc": 0.822,
+      "status": "OK"
+    },
+    "legrad": {
+      "dice": 0.0,
+      "iou": 0.0,
+      "pointing_game": 0.0,
+      "deletion_auc": 0.879,
+      "insertion_auc": 0.9703,
+      "status": "OK"
+    },
+    "occlusion": {
+      "dice": 0.0528,
+      "iou": 0.0271,
+      "pointing_game": 0.0,
+      "deletion_auc": 0.8628,
+      "insertion_auc": 0.9713,
+      "status": "OK"
+    },
+    "random_baseline": {
+      "dice": 0.0228,
+      "iou": 0.0115,
+      "pointing_game": 0.0,
+      "deletion_auc": 0.8592,
+      "insertion_auc": 0.9071,
+      "status": "OK"
+    },
+    "center_bias_baseline": {
+      "dice": 0.4271,
+      "iou": 0.2715,
+      "pointing_game": 1.0,
+      "deletion_auc": 0.839,
+      "insertion_auc": 0.864,
+      "status": "OK"
+    }
+  }
+}

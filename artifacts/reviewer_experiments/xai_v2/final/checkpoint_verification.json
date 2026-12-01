@@ -1,0 +1,96 @@
+{
+  "passed": true,
+  "n_images": 990,
+  "accuracy": 0.9555555555555556,
+  "macro_f1": 0.9525111818378965,
+  "expected": {
+    "accuracy": 0.955556,
+    "macro_f1": 0.952511,
+    "n_images": 990
+  },
+  "tolerance": {
+    "accuracy": 0.0015151515151515152,
+    "macro_f1": 0.002
+  },
+  "eager_attention_predictions_identical": true,
+  "eager_max_abs_prob_diff": 2.2411346435546875e-05,
+  "confusion_matrix": [
+    [
+      244,
+      8,
+      0,
+      0
+    ],
+    [
+      7,
+      265,
+      21,
+      6
+    ],
+    [
+      0,
+      0,
+      139,
+      0
+    ],
+    [
+      0,
+      2,
+      0,
+      298
+    ]
+  ],
+  "class_order": [
+    "glioma",
+    "meningioma",
+    "no_tumor",
+    "pituitary"
+  ],
+  "checkpoint": {
+    "checkpoint_path": "C:\\Users\\darji\\OneDrive\\Desktop\\Multi-Agent-dinov3-explainable-tumor-detection-framework-main\\artifacts\\models\\four_class_primary_full.pt",
+    "checkpoint_sha256": "afc83efba01f3deea8099c8ced855f4307f1e004fa823a9ec5d11bbae4165998",
+    "model_id": "facebook/dinov3-vitb16-pretrain-lvd1689m",
+    "model_revision": "5931719e67bbdb9737e363e781fb0c67687896bc"
+  },
+  "checkpoint_metadata": {
+    "format": "complete_model_state_v2",
+    "selection_label": "prespecified four class primary model",
+    "model_id": "facebook/dinov3-vitb16-pretrain-lvd1689m",
+    "model_revision": "5931719e67bbdb9737e363e781fb0c67687896bc",
+    "protocol_id": "A3_partial_finetune_conservative_mri",
+    "task": "four_class",
+    "num_classes": 4,
+    "class_names": [
+      "Glioma",
+      "Meningioma",
+      "No Tumor",
+      "Pituitary"
+    ],
+    "protocol_fingerprint": "f6a8f2b2d16a6ded8bb97f497f1bc1dd19521a055c9493fef3d6f2eb3fb7bc5f",
+    "split_fingerprint": "4d82eff32527e98302313d521c1c99918aec314ce92f0a29b35e168860657fc0",
+    "selection_lock_sha256": "35e5deefaef7a8ffdf9409d83f021a1b68dc6e1c505d1709dd4546d74892030b",
+    "source_compact_checkpoint_sha256": "7207f4b4ebf019f27c235c6b18c58e3a032b209cc1b2af9f15d053bac60068fd",
+    "selected_seed": 123,
+    "selected_epoch": 11,
+    "loaded_model_revision": "5931719e67bbdb9737e363e781fb0c67687896bc"
+  },
+  "cohort": {
+    "clean_root": "C:\\Users\\darji\\Downloads\\BRISC_2025_classification_cleaned (2)\\BRISC_2025_classification_cleaned",
+    "clean_manifest_fingerprint": "d483a218daccbaab53336860ce62c175e27418153fe058add6aa05e13ee267a0",
+    "split_fingerprint": "4d82eff32527e98302313d521c1c99918aec314ce92f0a29b35e168860657fc0",
+    "expected_clean_zip_sha256": "1283562ab51b3504f1da6ab7c2b4cdd8f47d5539e416e032b969b50e626b3496",
+    "partition_counts": {
+      "train": 3258,
+      "test": 990,
+      "validation": 515
+    },
+    "partition_phash_groups": {
+      "test": 870,
+      "train": 2501,
+      "validation": 418
+    },
+    "grouping_note": "pHash components are image-similarity groups, not patient identifiers."
+  },
+  "device": "cuda:0",
+  "runtime_s": 34.85358548164368
+}

@@ -63,11 +63,13 @@ scratch/
 .pytest_cache/
 
 # Large image/PDF/binary outputs (too large for git)
-# Allow text-based results (json, csv, txt, md, tex) but exclude images/PDFs/binaries
+# Allow text-based results (json, csv, txt, md, tex) but exclude images/PDFs/binaries/maps
 artifacts/**/*.png
 artifacts/**/*.jpg
 artifacts/**/*.jpeg
 artifacts/**/*.pdf
+artifacts/**/*.zip
+artifacts/reviewer_experiments/**/maps/
 results_augmented_dinov3/**/*.png
 results_augmented_dinov3/**/*.jpg
 results_augmented_dinov3/**/*.pdf

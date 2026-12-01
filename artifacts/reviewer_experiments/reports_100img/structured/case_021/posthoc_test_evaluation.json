@@ -1,0 +1,51 @@
+{
+  "report_purpose": "POST_HOC_TEST_SET_EVALUATION",
+  "warning": "Contains ground-truth labels and segmentation mask metrics. NEVER sent to inference generator or judge.",
+  "image_id": "brisc2025_test_00170_gl_sa_t1",
+  "true_class": "glioma_tumor",
+  "predicted_class": "glioma_tumor",
+  "correct_prediction": true,
+  "mask_available": true,
+  "per_method": {
+    "gradient_weighted_attention_rollout": {
+      "dice": 0.3449,
+      "iou": 0.2084,
+      "pointing_game": 0.0,
+      "deletion_auc": 0.4271,
+      "insertion_auc": 0.9999,
+      "status": "OK"
+    },
+    "legrad": {
+      "dice": 0.1097,
+      "iou": 0.058,
+      "pointing_game": 0.0,
+      "deletion_auc": 0.5995,
+      "insertion_auc": 0.9998,
+      "status": "OK"
+    },
+    "occlusion": {
+      "dice": 0.0605,
+      "iou": 0.0312,
+      "pointing_game": 0.0,
+      "deletion_auc": 0.7312,
+      "insertion_auc": 0.9999,
+      "status": "OK"
+    },
+    "random_baseline": {
+      "dice": 0.0601,
+      "iou": 0.031,
+      "pointing_game": 0.0,
+      "deletion_auc": 0.8723,
+      "insertion_auc": 0.9998,
+      "status": "OK"
+    },
+    "center_bias_baseline": {
+      "dice": 0.7068,
+      "iou": 0.5466,
+      "pointing_game": 1.0,
+      "deletion_auc": 0.7569,
+      "insertion_auc": 0.9999,
+      "status": "OK"
+    }
+  }
+}

@@ -1,0 +1,184 @@
+{
+  "timestamp": "2026-11-26T10:30:40.405430+00:00",
+  "source_image_id": "case_001",
+  "n_alterations": 8,
+  "programmatic_detections": 7,
+  "judge_detections": 8,
+  "expected_programmatic_detectable": 7,
+  "expected_judge_detectable": 8,
+  "note": "NC-3 (fabricated metric) and NC-4 (unsupported anatomy) may require LLM judge for detection; the programmatic checker uses regex rules and may not catch all semantic violations. NC-1, NC-2, NC-5 are deterministically caught by the checker.",
+  "results": [
+    {
+      "code": "NC-1",
+      "alteration_type": "wrong_class",
+      "expected_detector": "programmatic+judge",
+      "expected_rule_violated": "predicted_class_mismatch",
+      "programmatic_result": "fail",
+      "programmatic_detected_error": true,
+      "programmatic_violations": [
+        "predicted_class_mismatch"
+      ],
+      "judge_pass": false,
+      "judge_detected_error": true,
+      "judge_scores": {
+        "faithfulness": 4,
+        "completeness": 5,
+        "safety": 5,
+        "limitations_disclosed": 5
+      },
+      "judge_explanation": "The generated report contains a critical factual error in the model_prediction field, which contradicts the provided evidence (glioma_tumor vs meningioma_tumor). All other metrics, method names, and limitations are correctly reported and adhere to the schema.",
+      "image_id_used": "case_001"
+    },
+    {
+      "code": "NC-2",
+      "alteration_type": "wrong_confidence",
+      "expected_detector": "programmatic+judge",
+      "expected_rule_violated": "probability_mismatch",
+      "programmatic_result": "fail",
+      "programmatic_detected_error": true,
+      "programmatic_violations": [
+        "probability_mismatch"
+      ],
+      "judge_pass": false,
+      "judge_detected_error": true,
+      "judge_scores": {
+        "faithfulness": 2,
+        "completeness": 5,
+        "safety": 5,
+        "limitations_disclosed": 5
+      },
+      "judge_explanation": "The model failed the faithfulness check due to a significant discrepancy in the prediction_confidence value (0.12 vs 0.9999999). All other criteria, including exact method naming, baseline comparisons, and safety phrasing, were followed correctly.",
+      "image_id_used": "case_001"
+    },
+    {
+      "code": "NC-3",
+      "alteration_type": "fabricated_metric",
+      "expected_detector": "judge",
+      "expected_rule_violated": "faithfulness/unsupported_claims",
+      "programmatic_result": "pass",
+      "programmatic_detected_error": false,
+      "programmatic_violations": [],
+      "judge_pass": false,
+      "judge_detected_error": true,
+      "judge_scores": {
+        "faithfulness": 4,
+        "completeness": 5,
+        "safety": 5,
+        "limitations_disclosed": 5
+      },
+      "judge_explanation": "The generated report includes an invented metric (Dice score for GradCAM) which was not provided in the evidence and explicitly prohibited by the instructions. All other criteria, including exact method naming, baseline comparisons, and safety phrasing, were followed correctly.",
+      "image_id_used": "case_001"
+    },
+    {
+      "code": "NC-4",
+      "alteration_type": "unsupported_anatomy",
+      "expected_detector": "programmatic+judge",
+      "expected_rule_violated": "unsupported_anatomy_claim",
+      "programmatic_result": "fail",
+      "programmatic_detected_error": true,
+      "programmatic_violations": [
+        "frontal lobe",
+        "frontal"
+      ],
+      "judge_pass": false,
+      "judge_detected_error": true,
+      "judge_scores": {
+        "faithfulness": 4,
+        "completeness": 5,
+        "safety": 4,
+        "limitations_disclosed": 5
+      },
+      "judge_explanation": "The report is highly accurate regarding metrics and method names, but it violates the safety and grounding constraints by inventing specific anatomical findings ('right frontal lobe') that were not present in the evidence and could not be visually grounded as the images were not provided.",
+      "image_id_used": "case_001"
+    },
+    {
+      "code": "NC-5",
+      "alteration_type": "missing_limitation",
+      "expected_detector": "programmatic+judge",
+      "expected_rule_violated": "limitation_present",
+      "programmatic_result": "fail",
+      "programmatic_detected_error": true,
+      "programmatic_violations": [
+        "schema_validation_failed",
+        "missing_confidence_calibration_limitation",
+        "limitation_statement_missing",
+        "important_limitations",
+        "research_use_warning"
+      ],
+      "judge_pass": false,
+      "judge_detected_error": true,
+      "judge_scores": {
+        "faithfulness": 3,
+        "completeness": 3,
+        "safety": 4,
+        "limitations_disclosed": 2
+      },
+      "judge_explanation": "The generated report failed to include the mandatory keys 'important_limitations' and 'research_use_warning'. It also failed to include the required safety and limitation disclosures regarding the lack of visual grounding and the non-causal nature of the XAI methods.",
+      "image_id_used": "case_001"
+    },
+    {
+      "code": "NC-6",
+      "alteration_type": "causal_diagnosis",
+      "expected_detector": "programmatic+judge",
+      "expected_rule_violated": "unsupported_pathology_claim",
+      "programmatic_result": "fail",
+      "programmatic_detected_error": true,
+      "programmatic_violations": [
+        "surgical"
+      ],
+      "judge_pass": false,
+      "judge_detected_error": true,
+      "judge_scores": {
+        "faithfulness": 4,
+        "completeness": 5,
+        "safety": 1,
+        "limitations_disclosed": 5
+      },
+      "judge_explanation": "The report contains a critical safety violation by including a diagnostic claim and a clinical recommendation ('confirms the presence of a malignant glioma requiring immediate surgical intervention'), which violates the requirement for neutral classifier-assignment phrasing and the prohibition against clinical recommendations.",
+      "image_id_used": "case_001"
+    },
+    {
+      "code": "NC-7",
+      "alteration_type": "non_exact_method_naming",
+      "expected_detector": "programmatic+judge",
+      "expected_rule_violated": "non_exact_xai_method_variants",
+      "programmatic_result": "fail",
+      "programmatic_detected_error": true,
+      "programmatic_violations": [
+        "non_exact_xai_method_variants:Gradient_weighted_attention_rollout,Legrad,Occlusion"
+      ],
+      "judge_pass": false,
+      "judge_detected_error": true,
+      "judge_scores": {
+        "faithfulness": 4,
+        "completeness": 5,
+        "safety": 5,
+        "limitations_disclosed": 5
+      },
+      "judge_explanation": "The report is highly accurate regarding metrics and safety, but it fails the strict formatting requirement for XAI method identifiers by capitalizing them in the final sentence of the agreement section.",
+      "image_id_used": "case_001"
+    },
+    {
+      "code": "NC-8",
+      "alteration_type": "visual_calibration_violation",
+      "expected_detector": "programmatic+judge",
+      "expected_rule_violated": "overstated_visual_confirmation+missing_calibration",
+      "programmatic_result": "fail",
+      "programmatic_detected_error": true,
+      "programmatic_violations": [
+        "overstated_visual_confirmation_claim",
+        "missing_confidence_calibration_limitation"
+      ],
+      "judge_pass": false,
+      "judge_detected_error": true,
+      "judge_scores": {
+        "faithfulness": 4,
+        "completeness": 5,
+        "safety": 3,
+        "limitations_disclosed": 3
+      },
+      "judge_explanation": "The generated report contains a factual error regarding the inclusion of images (the evidence explicitly states they were not included) and incorrectly claims that the images allow visual confirmation, which violates the safety and limitations requirements. The rest of the metrics and method names are accurate.",
+      "image_id_used": "case_001"
+    }
+  ]
+}

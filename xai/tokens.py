@@ -54,6 +54,35 @@ def patch_grid(n_patches: int, img_size: int, p_size: int) -> Tuple[int, int]:
     )
 
 
+# DINOv3 ViT-B/16 at 224x224: [CLS, 4 registers, 14x14 patches].
+DINOV3_LAYOUT = {"n_cls": 1, "n_register_tokens": 4, "n_patches": 196, "grid": (14, 14), "image_size": 224}
+
+
+def assert_token_layout(backbone, n_tokens: int, input_hw: tuple[int, int]) -> dict:
+    """Token count must equal 1 CLS + registers + (H/p)*(W/p) patches for the actual input size."""
+    n_reg = num_register_tokens(backbone)
+    p = patch_size(backbone)
+    h, w = int(input_hw[0]), int(input_hw[1])
+    if h % p or w % p:
+        raise RuntimeError(f"Input {h}x{w} is not divisible by patch size {p}")
+    gh, gw = h // p, w // p
+    expected = 1 + n_reg + gh * gw
+    if int(n_tokens) != expected:
+        raise RuntimeError(
+            f"Token count {n_tokens} != 1 CLS + {n_reg} registers + {gh}x{gw} patches ({expected}); "
+            "patch tokens would be misaligned with the image grid."
+        )
+    return {"n_tokens": int(n_tokens), "n_register_tokens": n_reg, "n_patches": gh * gw, "grid_h": gh, "grid_w": gw}
+
+
+def assert_dinov3_paper_layout(layout: dict) -> None:
+    """The paper model must have exactly 1 CLS, 4 registers and a 14x14 grid of 196 patches."""
+    want = DINOV3_LAYOUT
+    got = (layout["n_register_tokens"], layout["n_patches"], (layout["grid_h"], layout["grid_w"]))
+    if got != (want["n_register_tokens"], want["n_patches"], want["grid"]):
+        raise RuntimeError(f"DINOv3 token layout {layout} differs from 1 CLS + 4 registers + 14x14 patches")
+
+
 def strip_special_tokens(seq: torch.Tensor, backbone) -> torch.Tensor:
     """seq: (B, T, C) or (T,) -> patch tokens only."""
     n_reg = num_register_tokens(backbone)
@@ -87,8 +116,9 @@ def upsample(heat: np.ndarray, size: int) -> np.ndarray:
 
 
 def normalize_minmax(heat: np.ndarray) -> np.ndarray:
+    """Min-max to [0, 1]. A constant map becomes all zeros (caller should warn)."""
     heat = np.asarray(heat, dtype=np.float32)
     lo, hi = float(np.min(heat)), float(np.max(heat))
     if hi - lo < 1e-12:
-        raise RuntimeError("constant map cannot be normalized")
+        return np.zeros_like(heat, dtype=np.float32)
     return (heat - lo) / (hi - lo)

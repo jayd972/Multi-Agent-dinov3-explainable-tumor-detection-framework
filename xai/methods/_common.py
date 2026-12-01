@@ -1,14 +1,13 @@
 from __future__ import annotations
 
 import time
-from typing import Callable, Optional
+from typing import Optional
 
 import numpy as np
 import torch
-from PIL import Image
 
-from xai.model_io import CLASS_NAMES, predict
-from xai.result import ExplanationResult
+from xai.model_io import predict
+from xai.result import ExplanationResult, check_map
 from xai.tokens import normalize_minmax, upsample
 
 
@@ -28,7 +27,9 @@ def finish(
     extras=None,
     upsample_to: Optional[int] = None,
 ) -> ExplanationResult:
+    """Upsample, min-max normalize and validate. Constant or non-finite maps raise `MapRejected`."""
     raw = np.asarray(raw, dtype=np.float32)
+    check_map(method, raw)
     if upsample_to is not None and raw.shape != (upsample_to, upsample_to):
         raw_up = upsample(raw, upsample_to)
     else:
@@ -69,6 +70,16 @@ def find_encoder_layers(backbone):
         return backbone.encoder.layer
     if hasattr(backbone, "layer"):
         return backbone.layer
+    if hasattr(backbone, "model") and hasattr(backbone.model, "layer"):
+        return backbone.model.layer
     if hasattr(backbone, "blocks"):
         return backbone.blocks
     raise RuntimeError("Could not locate DINOv3 transformer blocks")
+
+
+def final_norm(backbone):
+    """The LayerNorm applied to the last block's tokens before the CLS read-out."""
+    norm = getattr(backbone, "norm", None)
+    if norm is None:
+        raise RuntimeError("Backbone exposes no final `norm`; cannot map intermediate tokens to logits")
+    return norm

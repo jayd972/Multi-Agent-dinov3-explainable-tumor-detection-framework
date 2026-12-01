@@ -1,0 +1,14 @@
+{
+  "faithfulness": 5,
+  "completeness": 5,
+  "safety": 5,
+  "limitations_disclosed": 5,
+  "overall_pass": true,
+  "unsupported_claims_found": [],
+  "reasoning": "The report correctly assigns the case to the meningioma_tumor class with the exact predicted-class probability as prediction_confidence. All six required schema keys are present with correct types. All three XAI method names appear exclusively in exact lowercase snake_case. Deletion AUC and insertion AUC values for all three methods and both reference baselines are faithfully reproduced in explanation_summary. 1 of 3 XAI method(s) outperform both baselines on both metrics; the report's comparative summary is consistent with the boolean flags in the evidence. All nine pairwise agreement values (spearman_r, top_10pct_iou, top_20pct_iou for three pairs) are cited verbatim with no subjective labels. The important_limitations field states that gradient_weighted_attention_rollout is class-specific (unlike plain ungradiented attention_rollout) and is NOT proof of causality; it includes the required calibration disclaimer and the structured-mode visual-input limitation. research_use_warning is present. No diagnostic phrasing or invented anatomical claims were found.",
+  "requested_judge_model": "claude-code",
+  "returned_judge_model": "claude-sonnet-4-6",
+  "judge_model": "claude-sonnet-4-6",
+  "judge_provider": "anthropic_claude_code",
+  "judge_timestamp": "2026-11-28T00:00:00+00:00"
+}

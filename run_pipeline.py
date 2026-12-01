@@ -457,7 +457,7 @@ class ExplainerAgent:
         num_octaves = kwargs.get("num_octaves", 2)
         octave_scale = kwargs.get("octave_scale", 1.35)
         jitter = kwargs.get("jitter", 6)
-        lucent_iters = kwargs.get("lucent_iters", 256)
+        lucent_iters = kwargs.get("lucent_iters", 512)
         occlusion_patch_size = kwargs.get("occlusion_patch_size", 16)
         occlusion_stride = kwargs.get("occlusion_stride", 8)
         
@@ -601,15 +601,36 @@ class ExplainerAgent:
             except Exception as e:
                 results["occlusion_error"] = f"{type(e).__name__}: {e}"
         
+        # Primary evaluated XAI maps: the only spatial maps the reporter receives
+        primary = {"methods": [], "labels": {}, "pngs": {}, "ordered_pngs": [], "errors": {}}
+        if kwargs.get("do_primary_xai", True):
+            if hasattr(clf, 'model'):
+                from xai.pipeline_maps import primary_method_overlays
+                try:
+                    primary = primary_method_overlays(
+                        clf.model, pil, Path(out_dir) / "primary_xai", target_class=k,
+                        checkpoint_info={"checkpoint_path": pkl}, processor=processor,
+                    )
+                except Exception as e:
+                    primary["errors"]["_all"] = f"{type(e).__name__}: {e}"
+            else:
+                primary["errors"]["_all"] = "Primary XAI maps need the end-to-end PyTorch classifier (.pth)."
+
         results.update({
             "ok": True,
+            "primary_xai": primary,
+            "reporter_images": primary["ordered_pngs"] + ([probs_png] if probs_png else []),
+            "reporter_labels": [primary["labels"][m] for m in primary["methods"] if m in primary["pngs"]]
+                               + (["Class probabilities"] if probs_png else []),
             "attn_rollout_png": attn_png,
             "grad_saliency_png": grad_png,
             "dream_png": dream_png,
             "lucent_png": lucent_png,  # For backward compatibility (predicted class)
             "lucent_all_classes": lucent_pngs if do_lucent else {},  # All classes
             "probs_png": probs_png,
-            "occlusion_map_png": occlusion_png
+            "occlusion_map_png": occlusion_png,
+            "supplementary_only": ["attn_rollout_png", "grad_saliency_png", "dream_png", "lucent_png",
+                                   "lucent_all_classes", "occlusion_map_png"],
         })
         
         return results
@@ -1251,15 +1272,18 @@ class ReporterAgent:
     
     @staticmethod
     def explain_results(images: List[Optional[str]], prediction: dict, topk: List[dict],
-                       out_txt: str = None, model: str = "gpt-4o-mini"):
+                       out_txt: str = None, model: str = "gpt-4o-mini", labels: Optional[List[str]] = None):
         """Generate LLM-based explanation report."""
         api_key = os.getenv("OPENAI_API_KEY")
         if not api_key:
             raise RuntimeError("Missing OPENAI_API_KEY")
         client = OpenAI(api_key=api_key)
         
-        imgs = [p for p in images if p]
-        
+        labels = list(labels or [])
+        labels += [f"Figure {i + 1}" for i in range(len(labels), len(images))]
+        provided = [(lab, p) for lab, p in zip(labels, images) if p]
+        figure_list = "\n".join(f"{i}. **{lab}**" for i, (lab, _p) in enumerate(provided, 1)) or "(none)"
+
         # Format prediction class name for readability
         pred_name = prediction.get('name', '').replace('_', ' ').title()
         pred_prob = prediction.get('prob', 0.0)
@@ -1268,37 +1292,31 @@ class ReporterAgent:
         topk_str = "\n".join([f"  - {t['name'].replace('_', ' ').title()}: {t['prob']:.1%}" for t in topk[:4]])
         
         content = [{"type": "text", "text":
-            f"You are a radiologist analyzing a brain MRI scan using an AI-assisted diagnostic system. "
-            f"Generate a comprehensive radiology report in standard clinical format.\n\n"
-            f"**Prediction Summary:**\n"
-            f"Primary diagnosis: {pred_name} (confidence: {pred_prob:.1%})\n"
-            f"Alternative considerations:\n{topk_str}\n\n"
-            f"The following visualizations are provided for your reference:\n"
-            f"1. **DeepDream visualization**: Shows the model's learned pattern for this class\n"
-            f"2. **Probability distribution**: Class probabilities for all tumor types\n"
-            f"3. **Occlusion sensitivity map**: Highlights critical regions that affect the prediction\n\n"
-            f"Please analyze these visualizations and write a formal radiology report following this structure:\n"
-            f"- **Clinical Information**: Brief context (AI-assisted brain tumor classification)\n"
-            f"- **Findings**: Describe the key features visible in the image analysis\n"
-            f"- **Impression**: Provide your interpretation of the findings and diagnostic assessment\n"
-            f"- **Recommendation**: Suggest next steps if appropriate\n\n"
-            f"Use professional medical terminology appropriate for a radiology report. Be specific about "
-            f"anatomical locations and morphological features. Include relevant quantitative information from "
-            f"the probability distribution. Reference the occlusion map to describe which regions contribute "
-            f"most to the classification decision."
+            f"Write a model explanation summary for a research brain-MRI classifier. "
+            f"This is NOT a medical diagnosis and NOT a radiology report; it explains how the model reached its output.\n\n"
+            f"**Model output:**\n"
+            f"Predicted class: {pred_name} (model probability: {pred_prob:.1%})\n"
+            f"Other class probabilities:\n{topk_str}\n\n"
+            f"The following images are provided. The heatmaps come from the primary attribution methods "
+            f"used in the paper's quantitative XAI evaluation:\n"
+            f"{figure_list}\n\n"
+            f"Structure:\n"
+            f"- **Model output**: the predicted class and probabilities exactly as given above\n"
+            f"- **Attribution maps**: which image regions each heatmap highlights, and where the methods agree or disagree\n"
+            f"- **Limitations**: attribution maps show model sensitivity, not anatomy or pathology\n\n"
+            f"Only state facts visible in the supplied images or numbers. Do not name anatomical structures, "
+            f"tumor size, grade, edema, mass effect, or treatment. Do not give a diagnosis or clinical recommendation."
         }]
-        
-        labels = ["DeepDream Visualization", "Probability Distribution", "Occlusion Sensitivity Map"]
-        for label, p in zip(labels, images):
-            if p:
-                content.append({"type": "text", "text": f"**{label}:**"})
-                content.append({"type": "image_url", "image_url": {"url": ReporterAgent._file_to_data_url(p)}})
+
+        for label, p in provided:
+            content.append({"type": "text", "text": f"**{label}:**"})
+            content.append({"type": "image_url", "image_url": {"url": ReporterAgent._file_to_data_url(p)}})
         
         resp = client.chat.completions.create(
             model=model,
             temperature=0.3,
             messages=[
-                {"role": "system", "content": "You are an experienced radiologist with expertise in neuroimaging and brain tumor diagnosis. Write professional, accurate, and clinically relevant radiology reports. Use standard medical terminology. Include appropriate disclaimers that this is AI-assisted analysis and should be interpreted in conjunction with clinical correlation and expert review."},
+                {"role": "system", "content": "You explain the output of a research image classifier. Be accurate and avoid speculation. State that this is a research model explanation, not a medical diagnosis, and that it has not been evaluated by clinicians."},
                 {"role": "user", "content": content}
             ]
         )
@@ -1448,10 +1466,11 @@ def run_pipeline(cfg: dict):
             rep_out_path = REPORTS / f"{Path(img_path).stem}_report.txt"
             try:
                 report_out = reporter.explain_results(
-                    [explain_out.get("dream_png"), explain_out.get("probs_png"), explain_out.get("occlusion_map_png")],
+                    explain_out.get("reporter_images") or [],
                     explain_out.get("prediction"),
                     explain_out.get("topk"),
-                    str(rep_out_path)
+                    str(rep_out_path),
+                    labels=explain_out.get("reporter_labels") or [],
                 )
                 print(f"✅ Generated LLM report: {rep_out_path}")
             except Exception as e:

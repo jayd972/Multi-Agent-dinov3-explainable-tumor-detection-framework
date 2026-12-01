@@ -46,13 +46,15 @@ def _panel(ax, img, title=None, cmap=None, vmin=0, vmax=1, overlay_base=None, co
 
 
 def make_main_figure(examples: dict, out_png: Path, out_pdf: Path | None = None):
-    """examples[class] = {mri, mask, gradcam, chefer, ig, occlusion, true, pred, prob}"""
+    """examples[class] = {mri, mask, <one key per primary method>, true, pred, prob}"""
     import matplotlib.pyplot as plt
 
-    cols = ["MRI", "GT mask", "Grad-CAM", "Chefer attrib.", "Int. Gradients", "Occlusion"]
-    keys = ["mri", "mask", "gradcam", "chefer", "ig", "occlusion"]
+    from xai.methods import METHOD_LABELS, PRIMARY_METHODS
+
+    cols = ["MRI", "GT mask"] + [METHOD_LABELS[m] for m in PRIMARY_METHODS]
+    keys = ["mri", "mask"] + list(PRIMARY_METHODS)
     n = max(1, len(examples))
-    fig, axes = plt.subplots(n, 6, figsize=(20, 3.4 * n), dpi=300)
+    fig, axes = plt.subplots(n, len(cols), figsize=(3.4 * len(cols), 3.4 * n), dpi=300)
     if n == 1:
         axes = np.array([axes])
     for r, cls in enumerate(examples):

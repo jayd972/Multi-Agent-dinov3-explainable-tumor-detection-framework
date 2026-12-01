@@ -8,9 +8,17 @@ import numpy as np
 import torch
 from PIL import Image
 
+import os
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_CKPT = PROJECT_ROOT / "artifacts" / "models" / "clf.pth"
+_MODELS = PROJECT_ROOT / "artifacts" / "models"
+DEFAULT_CKPT = Path(os.environ.get("XAI_CHECKPOINT") or next(
+    (p for p in (_MODELS / "four_class_primary_full.pt", _MODELS / "clf.pth") if p.exists()),
+    _MODELS / "four_class_primary_full.pt",
+))
 MODEL_ID = "facebook/dinov3-vitb16-pretrain-lvd1689m"
+MODEL_REVISION = "5931719e67bbdb9737e363e781fb0c67687896bc"
+EXPECTED_TEST_METRICS = {"accuracy": 0.955556, "macro_f1": 0.952511, "n_images": 990}
 CLASS_NAMES = ["glioma_tumor", "meningioma_tumor", "no_tumor", "pituitary_tumor"]
 IMG_SIZE = 224
 MEAN = torch.tensor([0.485, 0.456, 0.406]).view(1, 3, 1, 1)
@@ -32,15 +40,18 @@ def load_trained_model(ckpt: Optional[Path] = None, device: Optional[torch.devic
     if not ckpt.exists():
         raise FileNotFoundError(f"Checkpoint not found: {ckpt}")
     device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model, class_names, model_id = load_pytorch_model(str(ckpt), model_id=MODEL_ID)
+    model, class_names, model_id = load_pytorch_model(str(ckpt), model_id=MODEL_ID, revision=MODEL_REVISION)
     model.eval()
     # Inference loader freezes the backbone (requires_grad=False). Explanation
     # methods need a gradient graph. Enabling autograd does not change weight values.
     enable_explanation_autograd(model)
+    meta = getattr(model, "checkpoint_metadata", {}) or {}
     info = {
         "checkpoint_path": str(ckpt),
         "checkpoint_sha256": checkpoint_sha256(ckpt),
         "model_id": model_id,
+        "model_revision": MODEL_REVISION,
+        "checkpoint_metadata": meta,
         "class_names": class_names,
         "device": str(device),
         "weights_modified": False,
@@ -59,7 +70,9 @@ def get_processor():
     from huggingface_hub import HfFolder
     from transformers import AutoImageProcessor
 
-    return AutoImageProcessor.from_pretrained(MODEL_ID, token=HfFolder.get_token())
+    return AutoImageProcessor.from_pretrained(
+        MODEL_ID, revision=MODEL_REVISION, token=HfFolder.get_token(), use_fast=True
+    )
 
 
 def preprocess_pil(pil: Image.Image, processor=None, device="cpu") -> torch.Tensor:
@@ -72,10 +85,6 @@ def predict(model, pixel_values: torch.Tensor) -> tuple[int, np.ndarray]:
         logits = model(pixel_values=pixel_values)
         probs = torch.softmax(logits, dim=1)[0].detach().cpu().numpy()
     return int(np.argmax(probs)), probs
-
-
-def logits_close(a: torch.Tensor, b: torch.Tensor, atol: float = 1e-3) -> bool:
-    return bool(torch.max(torch.abs(a - b)).item() <= atol)
 
 
 def compare_eager_vs_default(model, pixel_values: torch.Tensor) -> dict:

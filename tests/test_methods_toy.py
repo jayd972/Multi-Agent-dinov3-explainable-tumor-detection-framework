@@ -15,7 +15,8 @@ def test_ig_convergence_and_class_change(tiny):
     a = run_integrated_gradients(tiny, x, 0, info, {"steps": 16, "baseline": "zero"})
     b = run_integrated_gradients(tiny, x, 1, info, {"steps": 16, "baseline": "zero"})
     assert a.normalized_map.shape == (16, 16)
-    assert a.extras["convergence_delta"] is not None
+    assert a.extras["completeness"]["passed"] is True
+    assert a.config["path_integration"].startswith("trapezoidal")
     assert a.positive_map is not None and a.negative_map is not None
     # class 0 evidence is the top-left block
     assert a.normalized_map[:8, :8].mean() > a.normalized_map[8:, 8:].mean()

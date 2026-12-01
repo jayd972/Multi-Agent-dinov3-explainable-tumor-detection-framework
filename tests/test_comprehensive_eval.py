@@ -93,7 +93,6 @@ def test_llm_judge_caching_and_cost(mock_openai_client, tmp_path, monkeypatch):
     assert cache_path.exists()
 
 
-@patch("experiments.run_comprehensive_evaluation.pd.read_csv")
 @patch("experiments.run_comprehensive_evaluation.find_mask_for_image")
 @patch("experiments.run_comprehensive_evaluation.generate_report")
 @patch("experiments.run_comprehensive_evaluation.load_openai_client")
@@ -105,13 +104,13 @@ def test_run_evaluation_pipeline(
     mock_load_client,
     mock_gen_report,
     mock_find_mask,
-    mock_read_csv,
     mock_manifest_df,
     tmp_path,
     monkeypatch
 ):
-    # Setup mocks
-    mock_read_csv.return_value = mock_manifest_df
+    manifest = tmp_path / "attention_saliency_manifest.csv"
+    mock_manifest_df.to_csv(manifest, index=False)
+    monkeypatch.setattr("experiments.run_comprehensive_evaluation.MANIFEST_PATH", manifest)
     mock_find_mask.return_value = None
     
     mock_gen_report.return_value = {

@@ -1,0 +1,703 @@
+{
+  "passed": true,
+  "n_expected_images": 990,
+  "n_expected_tumor_images": 851,
+  "required_methods": [
+    "gradcam",
+    "gradient_weighted_attention_rollout",
+    "legrad",
+    "occlusion",
+    "random_baseline",
+    "center_bias_baseline"
+  ],
+  "evaluated_methods": [
+    "gradcam",
+    "gradient_weighted_attention_rollout",
+    "legrad",
+    "occlusion",
+    "random_baseline",
+    "center_bias_baseline",
+    "integrated_gradients"
+  ],
+  "max_rejection_rate": 0.05,
+  "checks": [
+    {
+      "name": "expected_cohort_size",
+      "passed": true,
+      "n_images": 990,
+      "n_tumor": 851,
+      "expected": {
+        "n_images": 990,
+        "n_tumor": 851
+      }
+    },
+    {
+      "name": "all_tumor_images_have_verified_masks",
+      "passed": true,
+      "n_tumor": 851,
+      "n_with_mask": 851,
+      "missing": []
+    },
+    {
+      "name": "all_images_present",
+      "passed": true,
+      "n_present": 990,
+      "missing": [],
+      "unexpected": []
+    },
+    {
+      "name": "no_duplicate_image_method_rows",
+      "passed": true,
+      "duplicates": []
+    },
+    {
+      "name": "every_evaluated_method_has_exactly_one_row_per_image",
+      "passed": true,
+      "per_method": {
+        "gradcam": {
+          "rows": 990,
+          "unique_images": 990,
+          "missing": []
+        },
+        "gradient_weighted_attention_rollout": {
+          "rows": 990,
+          "unique_images": 990,
+          "missing": []
+        },
+        "legrad": {
+          "rows": 990,
+          "unique_images": 990,
+          "missing": []
+        },
+        "occlusion": {
+          "rows": 990,
+          "unique_images": 990,
+          "missing": []
+        },
+        "random_baseline": {
+          "rows": 990,
+          "unique_images": 990,
+          "missing": []
+        },
+        "center_bias_baseline": {
+          "rows": 990,
+          "unique_images": 990,
+          "missing": []
+        },
+        "integrated_gradients": {
+          "rows": 990,
+          "unique_images": 990,
+          "missing": []
+        }
+      }
+    },
+    {
+      "name": "no_method_failed",
+      "passed": true,
+      "n": 0,
+      "rows": []
+    },
+    {
+      "name": "every_status_is_known",
+      "passed": true,
+      "unknown": []
+    },
+    {
+      "name": "rejection_rate_within_cap_for_required_methods",
+      "passed": true,
+      "max_rejection_rate": 0.05,
+      "per_method": {
+        "gradcam": {
+          "n_rejected": 7,
+          "rejection_rate": 0.007070707070707071,
+          "required": true,
+          "within_cap": true
+        },
+        "gradient_weighted_attention_rollout": {
+          "n_rejected": 0,
+          "rejection_rate": 0.0,
+          "required": true,
+          "within_cap": true
+        },
+        "legrad": {
+          "n_rejected": 0,
+          "rejection_rate": 0.0,
+          "required": true,
+          "within_cap": true
+        },
+        "occlusion": {
+          "n_rejected": 0,
+          "rejection_rate": 0.0,
+          "required": true,
+          "within_cap": true
+        },
+        "random_baseline": {
+          "n_rejected": 0,
+          "rejection_rate": 0.0,
+          "required": true,
+          "within_cap": true
+        },
+        "center_bias_baseline": {
+          "n_rejected": 0,
+          "rejection_rate": 0.0,
+          "required": true,
+          "within_cap": true
+        },
+        "integrated_gradients": {
+          "n_rejected": 176,
+          "rejection_rate": 0.17777777777777778,
+          "required": false,
+          "within_cap": false
+        }
+      },
+      "counts": [
+        {
+          "method": "gradcam",
+          "status": "REJECTED_CONSTANT_MAP",
+          "n": 7
+        },
+        {
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS",
+          "n": 176
+        }
+      ],
+      "rows": [
+        {
+          "image_id": "brisc2025_test_00006_gl_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00008_gl_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00009_gl_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00012_gl_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00017_gl_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00022_gl_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00027_gl_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00028_gl_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00029_gl_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00032_gl_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00034_gl_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00040_gl_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00043_gl_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00048_gl_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00050_gl_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00052_gl_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00053_gl_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00057_gl_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00058_gl_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00064_gl_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00066_gl_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00067_gl_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00072_gl_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00076_gl_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00077_gl_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00079_gl_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00080_gl_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00082_gl_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00093_gl_co_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00097_gl_co_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00098_gl_co_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00107_gl_co_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00117_gl_co_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00118_gl_co_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00131_gl_co_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00137_gl_co_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00142_gl_co_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00149_gl_co_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00151_gl_co_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00159_gl_co_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00162_gl_co_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00164_gl_co_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00165_gl_co_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00171_gl_sa_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00172_gl_sa_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00174_gl_sa_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00176_gl_sa_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00179_gl_sa_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00186_gl_sa_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00195_gl_sa_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00202_gl_sa_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00213_gl_sa_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00216_gl_sa_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00223_gl_sa_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00224_gl_sa_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00227_gl_sa_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00233_gl_sa_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00241_gl_sa_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00242_gl_sa_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00243_gl_sa_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00244_gl_sa_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00245_gl_sa_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00246_gl_sa_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00247_gl_sa_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00252_gl_sa_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00256_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00258_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00261_me_ax_t1",
+          "method": "gradcam",
+          "status": "REJECTED_CONSTANT_MAP"
+        },
+        {
+          "image_id": "brisc2025_test_00265_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00266_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00270_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00271_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00273_me_ax_t1",
+          "method": "gradcam",
+          "status": "REJECTED_CONSTANT_MAP"
+        },
+        {
+          "image_id": "brisc2025_test_00276_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00277_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00281_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00282_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00286_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00288_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00289_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00293_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00294_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00296_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00297_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00299_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00301_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00303_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00306_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00307_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00309_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00310_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00311_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00313_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00314_me_ax_t1",
+          "method": "gradcam",
+          "status": "REJECTED_CONSTANT_MAP"
+        },
+        {
+          "image_id": "brisc2025_test_00314_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00315_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00316_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00318_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00319_me_ax_t1",
+          "method": "integrated_gradients",
+          "status": "REJECTED_IG_COMPLETENESS"
+        },
+        {
+          "image_id": "brisc2025_test_00321_me_ax_t1",
+          "method": "gradcam",
+          "status": "REJECTED_CONSTANT_MAP"
+        }
+      ]
+    },
+    {
+      "name": "every_rejection_is_explicit",
+      "passed": true,
+      "rows": []
+    },
+    {
+      "name": "ok_rows_have_finite_nonconstant_maps",
+      "passed": true,
+      "rows": []
+    },
+    {
+      "name": "no_missing_or_nonfinite_required_metric",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "name": "no_image_skipped_after_failure",
+      "passed": true,
+      "n": 0,
+      "failures": []
+    }
+  ],
+  "policy": "Rejected maps (constant, non-finite, empty, no positive support, IG completeness) keep their row with an explicit status and reason and are never scored; a required method fails the gate when it rejects more than 5% of the images. Grad-CAM zero gradients stop the run immediately.",
+  "split": "test",
+  "n_stale_rows_dropped": 0,
+  "failures_logged": [],
+  "methods_evaluated": [
+    "gradcam",
+    "gradient_weighted_attention_rollout",
+    "legrad",
+    "occlusion",
+    "random_baseline",
+    "center_bias_baseline",
+    "integrated_gradients"
+  ]
+}

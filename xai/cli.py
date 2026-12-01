@@ -1,4 +1,4 @@
-"""Command-line interface for local XAI, figures, and grounded reports."""
+"""Command-line interface for local XAI, figures, grounded reports and the v2 paper pipeline."""
 
 from __future__ import annotations
 
@@ -9,26 +9,18 @@ from pathlib import Path
 
 from PIL import Image
 
-from xai.data_paths import (
-    CLASS_ORDER,
-    first_image_per_class,
-    n_per_class,
-    official_test_images,
-    smoke_images,
-    validation_images,
-)
-from xai.evaluate import (
-    OUT,
-    explain_image,
-    evaluate_images,
-    occlusion_sensitivity_analysis,
-    run_sanity_suite,
-    select_threshold_on_validation,
-)
+from xai.data_paths import first_image_per_class, official_test_images, smoke_images, validation_images
+from xai.evaluate import OUT, display_method_configs, explain_image, run_sanity_suite
 from xai.methods import METHOD_REGISTRY, PRIMARY_METHODS, SUPPLEMENTARY_METHODS
 from xai.model_io import CLASS_NAMES, checkpoint_sha256, get_processor, load_trained_model, predict, preprocess_pil
 
 ALL_LOCAL = PRIMARY_METHODS + SUPPLEMENTARY_METHODS
+# Smoke runs check that code executes; this threshold is never used for a paper number.
+SMOKE_ONLY_THRESHOLD = 0.5
+
+
+def _strip_private(meta: dict) -> dict:
+    return {k: v for k, v in meta.items() if not k.startswith("_")}
 
 
 def _load():
@@ -50,177 +42,151 @@ def cmd_explain_one(args):
     pred, probs = predict(model, pv)
     methods = [args.method] if args.method else ALL_LOCAL
     dest = Path(args.out or OUT / "single")
-    results = explain_image(model, info, pil, pv, pred if args.target is None else args.target, methods, dest, Path(args.image).stem)
+    target = pred if args.target is None else args.target
+    results = explain_image(model, info, pil, pv, target, methods, dest, Path(args.image).stem)
     print(json.dumps({
         "predicted_class": CLASS_NAMES[pred],
         "probabilities": {CLASS_NAMES[i]: float(p) for i, p in enumerate(probs)},
-        "methods": list(results),
+        "methods": {m: (r is not None) for m, r in results.items()},
         "out": str(dest),
         "checkpoint_sha256": info["checkpoint_sha256"],
+        "note": "display configuration; not a paper result",
     }, indent=2))
 
 
-def cmd_evaluate(args):
-    if args.split == "test":
-        items = official_test_images()
-        split = "test"
-    else:
-        items = validation_images()
-        split = "validation"
-    if not items:
-        raise SystemExit("No images found. Set BRISC_DATA_ROOT.")
-    if getattr(args, "per_class", 0):
-        items = n_per_class(items, int(args.per_class))
-        split = f"{split}_n{args.per_class}_per_class"
+# ---------------------------------------------------------------- v2 paper pipeline
+
+
+def cmd_v2_integrity(args):
+    from xai.v2 import integrity
+
+    for part in args.partitions.split(","):
+        integrity(part, Path(args.out or OUT), verify_files=not args.manifest_only)
+
+
+def cmd_v2_select(args):
+    from xai.v2 import validate
+
+    validate(Path(args.out or OUT), steps=(args.step,), with_optional=args.with_optional)
+
+
+def cmd_v2_validate(args):
+    from xai.v2 import SELECTION_STEPS, validate
+
+    steps = tuple(args.steps.split(",")) if args.steps else SELECTION_STEPS
+    validate(Path(args.out or OUT), steps=steps, with_optional=args.with_optional,
+             evaluate_partition=args.evaluate_partition)
+
+
+def cmd_v2_test(args):
+    from xai.v2 import test
+
+    res = test(Path(args.out or OUT), with_optional=args.with_optional)
+    print(json.dumps({"completeness_passed": res["completeness"]["passed"], "out": str(args.out or OUT)}, indent=2))
+
+
+def cmd_v2_freeze(args):
+    from xai.v2 import freeze
+
+    rec = freeze(Path(args.out or OUT), with_optional=args.with_optional)
+    print(json.dumps({k: rec[k] for k in ("frozen_digest", "frozen_at", "thresholds", "selection_files_sha256")},
+                     indent=2))
+
+
+def cmd_v2_pilot(args):
+    from xai.paper_config import PILOT_OUT
+    from xai.pilot import run_pilot
+
+    res = run_pilot(Path(args.out or PILOT_OUT), per_class=args.per_class, seed=args.seed,
+                    with_optional=args.with_optional)
+    s = res["summary"]
+    print(json.dumps({k: s[k] for k in ("label", "n_images", "n_tumor_images_localization", "completeness_gate",
+                                        "failed_gate_checks", "status_counts", "wall_time_s")}, indent=2, default=str))
+
+
+def _validation_context_and_settings(out: Path, methods):
+    from xai.integrity import build_partition_records
+    from xai.paper_config import selection_dir
+    from xai.runner import load_context
+    from xai.selection import frozen_run_settings
+
+    ctx = load_context(out)
+    records, _ = build_partition_records("validation")
+    settings = frozen_run_settings(ctx, selection_dir(out), list(methods))
+    return ctx, records, settings
+
+
+def cmd_sanity(args):
+    """Sanity suite + Adebayo cascading randomization on a component-balanced validation sample."""
+    from xai.evaluate import SANITY_METHODS, SANITY_SEEDS
+    from xai.integrity import load_image
+    from xai.paper_config import REQUIRED_METHODS
+    from xai.selection import component_balanced_sample
+
     out = Path(args.out or OUT)
-    methods = PRIMARY_METHODS if args.primary_only else ALL_LOCAL
-    if args.method:
-        methods = [args.method]
-    thresh_path = out / "threshold_selection.json"
-    if thresh_path.exists():
-        threshold = json.loads(thresh_path.read_text())["selected_threshold"]
-        print(f"Using frozen validation threshold {threshold}")
-    elif args.split == "test":
-        threshold, _ = select_threshold_on_validation(validation_images(), methods, out)
-    else:
-        threshold, _ = select_threshold_on_validation(items, methods, out)
-    save_visuals = bool(getattr(args, "with_visuals", False))
-    evaluate_images(
-        items, methods, threshold, out, limit=args.limit, split_name=split, save_visuals=save_visuals
+    methods = args.methods.split(",") if args.methods else list(SANITY_METHODS)
+    ctx, records, settings = _validation_context_and_settings(out, REQUIRED_METHODS)
+    items = component_balanced_sample(records, int(args.per_class))
+    pvs = [ctx.preprocess(load_image(r)) for r in items]
+    seeds = [int(s) for s in args.seeds.split(",")] if args.seeds else SANITY_SEEDS
+    report = run_sanity_suite(
+        ctx.model, ctx.info, pvs[0], out / "sanity", settings["method_configs"], extra_pixel_values=pvs[1:],
+        labels=[r.true_label for r in items], image_ids=[r.image_id for r in items], methods=methods, seeds=seeds,
     )
+    print(json.dumps({"gradcam_block": report.get("gradcam_block"),
+                      "cascading_randomization": report["cascading_randomization"].get("aggregate"),
+                      "out": str(out / "sanity" / "sanity_tests.json")}, indent=2, default=str))
 
 
-def cmd_research_subset(args):
-    """10 images per class: overlays + paper figures, then quantitative metrics on the same subset."""
-    from xai.figures import make_attention_figure, make_gallery, make_main_figure
-    from xai.masks import load_mask
+def cmd_idel_steps(args):
+    from xai.evaluate import idel_step_sensitivity
+    from xai.paper_config import REQUIRED_METHODS
+    from xai.selection import component_balanced_sample
 
-    n = int(args.per_class)
-    items = n_per_class(official_test_images(), n)
-    if not items:
-        raise SystemExit("No test images found. Set BRISC_DATA_ROOT.")
-    out = Path(args.out or OUT / "research_subset")
-    out.mkdir(parents=True, exist_ok=True)
-    manifest = [{"class": lab, "path": str(p)} for lab, p in items]
-    (out / "selected_images.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-    print(f"Selected {len(items)} images ({n} per class)", flush=True)
-
-    methods = PRIMARY_METHODS
-    thresh_path = OUT / "threshold_selection.json"
-    if thresh_path.exists():
-        threshold = float(json.loads(thresh_path.read_text())["selected_threshold"])
-    else:
-        threshold, _ = select_threshold_on_validation(validation_images(), methods, OUT)
-
-    print("Generating XAI maps + overlays...", flush=True)
-    evaluate_images(
-        items, methods, threshold, out,
-        split_name=f"test_{n}_per_class",
-        save_visuals=True,
-    )
-
-    print("Building paper figures (1 row per class in main panel)...", flush=True)
-    model, info, processor, device = _load()
-    fig_dir = out / "figures"
-    fig_dir.mkdir(parents=True, exist_ok=True)
-    main_ex, attn_ex, gallery = {}, {}, []
-    for cls in CLASS_ORDER:
-        cls_items = [(lab, p) for lab, p in items if lab == cls]
-        if not cls_items:
-            continue
-        lab, path = cls_items[0]
-        pil, pv = _prepare_image(path, processor, device)
-        pred, probs = predict(model, pv)
-        mask = load_mask(path, size=(224, 224))
-        maps_root = out / "maps" / path.stem
-        import numpy as np
-
-        def _map(name):
-            npy = maps_root / name / "normalized.npy"
-            return np.load(npy) if npy.exists() else None
-
-        main_ex[cls] = {
-            "mri": pil.resize((224, 224)),
-            "mask": mask,
-            "gradcam": _map("gradcam"),
-            "chefer": _map("chefer_attribution"),
-            "ig": _map("integrated_gradients"),
-            "occlusion": _map("occlusion"),
-            "true": cls,
-            "pred": CLASS_NAMES[pred],
-            "prob": float(probs[pred]),
-        }
-        res_attn = explain_image(
-            model, info, pil, pv, pred,
-            ["attention_rollout", "last_layer_attention"],
-            maps_root.parent, path.stem, save_visuals=False,
-        )
-        per_head_path = maps_root / "last_layer_attention" / "per_head.npy"
-        heads = np.load(per_head_path) if per_head_path.exists() else None
-        if heads is None and res_attn.get("last_layer_attention") and hasattr(res_attn["last_layer_attention"], "extras"):
-            heads = res_attn["last_layer_attention"].extras.get("per_head")
-        attn_ex[cls] = {
-            "mri": pil.resize((224, 224)),
-            "rollout": res_attn["attention_rollout"].normalized_map,
-            "last_mean": res_attn["last_layer_attention"].normalized_map,
-            "heads": list(heads[:3]) if heads is not None else [],
-            "true": cls,
-            "pred": CLASS_NAMES[pred],
-            "prob": float(probs[pred]),
-        }
-        for lab2, p2 in cls_items:
-            pil2, pv2 = _prepare_image(p2, processor, device)
-            pred2, probs2 = predict(model, pv2)
-            g = np.load(out / "maps" / p2.stem / "gradcam" / "normalized.npy")
-            gallery.append({
-                "image": g,
-                "mri": pil2.resize((224, 224)),
-                "overlay": True,
-                "caption": f"{cls} {p2.stem[-12:]} pred={CLASS_NAMES[pred2]} P={probs2[pred2]:.2f}",
-            })
-
-    make_main_figure(main_ex, fig_dir / "main_xai.png", fig_dir / "main_xai.pdf")
-    make_attention_figure(attn_ex, fig_dir / "attention.png", fig_dir / "attention.pdf")
-    for cls in CLASS_ORDER:
-        cls_gallery = [g for g in gallery if g["caption"].startswith(cls + " ")]
-        if cls_gallery:
-            make_gallery(
-                f"Grad-CAM: {cls} (first {n} official-test images, sorted by filename)",
-                cls_gallery,
-                fig_dir / f"gradcam_gallery_{cls}.png",
-                fig_dir / f"gradcam_gallery_{cls}.pdf",
-                ncols=5,
-            )
-    print(f"Done. Figures: {fig_dir}")
-    print(f"Quant tables: {out}/test_{n}_per_class_*.csv")
+    out = Path(args.out or OUT)
+    ctx, records, settings = _validation_context_and_settings(out, REQUIRED_METHODS)
+    subset = component_balanced_sample(records, int(args.per_class))
+    payload = idel_step_sensitivity(ctx, subset, settings["method_configs"], out / "idel_step_sensitivity",
+                                    "validation", methods=REQUIRED_METHODS)
+    print(json.dumps({"rankings_stable": payload["rankings_stable"]}, indent=2))
 
 
-def cmd_lucent(args):
-    from xai.lucent_dream import record_lucent
+def cmd_verify_checkpoint(args):
+    from xai.verify import verify_checkpoint
 
-    model, info, _, _ = _load()
-    metas = []
-    for i in range(4):
-        metas.append(record_lucent(model, i, info, seed=args.seed, mode="class_logit", iters=args.iters))
-        metas.append(record_lucent(model, i, info, seed=args.seed, mode="hidden_neuron", iters=args.iters, hidden_unit=i))
-    print(json.dumps(metas, indent=2, default=str))
+    rep = verify_checkpoint(Path(args.out or OUT), batch_size=args.batch_size)
+    print(json.dumps({k: rep[k] for k in ("passed", "n_images", "accuracy", "macro_f1", "confusion_matrix")}, indent=2))
 
 
-def cmd_deepdream(args):
-    from xai.lucent_dream import record_deepdream
+def cmd_run_manifest(args):
+    from xai.repro import write_run_manifest
 
-    model, info, _, _ = _load()
-    chosen = smoke_images()
-    metas = []
-    for lab, (_l, path) in chosen.items():
-        pil = Image.open(path).convert("RGB")
-        # target the predicted class
-        processor = get_processor()
-        device = next(model.parameters()).device
-        pv = preprocess_pil(pil, processor, device)
-        pred, _ = predict(model, pv)
-        metas.append(record_deepdream(model, pil, pred, info, seed=args.seed, steps=args.steps))
-    print(json.dumps(metas, indent=2, default=str))
+    _model, info = load_trained_model()
+    out = Path(args.out or OUT)
+    write_run_manifest(out, info)
+    print(f"Wrote {out / 'run_manifest.json'}")
+
+
+# ---------------------------------------------------------------- figures and reports (qualitative)
+
+
+def _main_example(res, pil, mask, cls, pred, probs):
+    ex = {"mri": pil.resize((224, 224)), "mask": mask, "true": cls, "pred": CLASS_NAMES[pred], "prob": float(probs[pred])}
+    for m in PRIMARY_METHODS:
+        ex[m] = res[m].normalized_map if res.get(m) is not None else None
+    return ex
+
+
+def _attention_example(res, pil, cls, pred, probs):
+    last = res.get("last_layer_attention")
+    heads = last.extras.get("per_head") if last is not None else None
+    return {
+        "mri": pil.resize((224, 224)),
+        "rollout": res["attention_rollout"].normalized_map if res.get("attention_rollout") is not None else None,
+        "last_mean": last.normalized_map if last is not None else None,
+        "heads": list(heads[:3]) if heads is not None else [],
+        "true": cls, "pred": CLASS_NAMES[pred], "prob": float(probs[pred]),
+    }
 
 
 def cmd_figures(args):
@@ -230,42 +196,20 @@ def cmd_figures(args):
     chosen = first_image_per_class(official_test_images() or validation_images())
     fig_dir = Path(args.out or OUT / "figures")
     fig_dir.mkdir(parents=True, exist_ok=True)
-    main_ex, attn_ex = {}, {}
-    loc_items = []
+    main_ex, attn_ex, loc_items = {}, {}, []
     for cls, (_l, path) in chosen.items():
         pil, pv = _prepare_image(path, processor, device)
         pred, probs = predict(model, pv)
         res = explain_image(model, info, pil, pv, pred, ALL_LOCAL, fig_dir / "maps", path.stem)
-        main_ex[cls] = {
-            "mri": pil.resize((224, 224)),
-            "mask": None,
-            "gradcam": res["gradcam"].normalized_map,
-            "chefer": res["chefer_attribution"].normalized_map,
-            "ig": res["integrated_gradients"].normalized_map,
-            "occlusion": res["occlusion"].normalized_map,
-            "true": cls,
-            "pred": CLASS_NAMES[pred],
-            "prob": float(probs[pred]),
-        }
-        heads = res["last_layer_attention"].extras.get("per_head")
-        attn_ex[cls] = {
-            "mri": pil.resize((224, 224)),
-            "rollout": res["attention_rollout"].normalized_map,
-            "last_mean": res["last_layer_attention"].normalized_map,
-            "heads": list(heads) if heads is not None else [],
-            "true": cls,
-            "pred": CLASS_NAMES[pred],
-            "prob": float(probs[pred]),
-        }
-        loc_items.append({
-            "image": res["gradcam"].normalized_map,
-            "mri": pil.resize((224, 224)),
-            "overlay": True,
-            "caption": f"{cls} true={cls} pred={CLASS_NAMES[pred]} P={probs[pred]:.2f} Grad-CAM",
-        })
+        main_ex[cls] = _main_example(res, pil, None, cls, pred, probs)
+        attn_ex[cls] = _attention_example(res, pil, cls, pred, probs)
+        if res.get("gradcam") is not None:
+            loc_items.append({"image": res["gradcam"].normalized_map, "mri": pil.resize((224, 224)), "overlay": True,
+                              "caption": f"{cls} true={cls} pred={CLASS_NAMES[pred]} P={probs[pred]:.2f} Grad-CAM"})
     make_main_figure(main_ex, fig_dir / "main_xai.png", fig_dir / "main_xai.pdf")
     make_attention_figure(attn_ex, fig_dir / "attention.png", fig_dir / "attention.pdf")
-    make_gallery("Deterministic one-per-class Grad-CAM (not cherry-picked)", loc_items, fig_dir / "per_class_gradcam.png", fig_dir / "per_class_gradcam.pdf")
+    make_gallery("Deterministic one-per-class Grad-CAM (not cherry-picked)", loc_items,
+                 fig_dir / "per_class_gradcam.png", fig_dir / "per_class_gradcam.pdf")
     print(f"Wrote figures to {fig_dir}")
 
 
@@ -280,41 +224,60 @@ def cmd_tables(args):
         print(f"regenerated {csv.with_suffix('.tex')}")
 
 
+def _per_method_localization(results: dict, mask, is_tumor: bool, thresholds: dict) -> dict:
+    """Grad-CAM keys at top level (report schema) plus every primary method under `per_method`."""
+    from xai.metrics import localization_bundle
+    from xai.runner import threshold_for
+
+    per = {
+        m: localization_bundle(results[m].normalized_map, mask, threshold_for(thresholds, m), is_tumor)
+        for m in PRIMARY_METHODS if results.get(m) is not None
+    }
+    top = dict(per.get("gradcam") or next(iter(per.values()), {}))
+    top["per_method"] = per
+    return top
+
+
+def _paper_thresholds(out: Path) -> dict:
+    """Validation-selected thresholds; refuses to run without them (no default threshold)."""
+    from xai.paper_config import SELECTION_FILES, selection_dir
+
+    p = selection_dir(out) / SELECTION_FILES["thresholds"]
+    if not p.is_file():
+        raise SystemExit(f"No validation thresholds at {p}. Run `python -m xai v2-validate` first.")
+    return json.loads(p.read_text(encoding="utf-8"))["selected"]
+
+
 def cmd_report(args):
     from reports.generator import build_evidence, generate_report
     from xai.masks import load_mask
-    from xai.metrics import localization_bundle
 
     model, info, processor, device = _load()
     path = Path(args.image)
     pil, pv = _prepare_image(path, processor, device)
     pred, probs = predict(model, pv)
-    dest = OUT / "maps" / path.stem
-    res = explain_image(model, info, pil, pv, pred, PRIMARY_METHODS, dest.parent, path.stem)
+    dest = OUT / "maps_reports"
+    res = explain_image(model, info, pil, pv, pred, PRIMARY_METHODS, dest, path.stem)
     mask = load_mask(path, size=(224, 224))
-    is_tumor = "no" not in Path(args.image).parent.name.lower()
-    metrics = localization_bundle(res["gradcam"].normalized_map, mask, 0.5, is_tumor)
-    xai_imgs = {n: dest.parent / path.stem / n / "overlay.png" for n in PRIMARY_METHODS}
+    is_tumor = "no" not in path.parent.name.lower()
+    metrics = _per_method_localization(res, mask, is_tumor, _paper_thresholds(OUT))
+    xai_imgs = {n: dest / path.stem / n / "overlay.png" for n in PRIMARY_METHODS}
     evidence = build_evidence(
-        image_id=path.stem,
-        predicted_class=CLASS_NAMES[pred],
-        probabilities=list(probs),
-        methods=PRIMARY_METHODS,
-        metrics=metrics,
-        mode=args.mode,
-        mri_path=path if args.mode == "multimodal" else None,
-        xai_image_paths=xai_imgs if args.mode == "multimodal" else None,
-        true_class=args.true_class,
+        image_id=path.stem, predicted_class=CLASS_NAMES[pred], probabilities=list(probs), methods=PRIMARY_METHODS,
+        metrics=metrics, mode=args.mode, mri_path=path if args.mode == "multimodal" else None,
+        xai_image_paths=xai_imgs if args.mode == "multimodal" else None, true_class=args.true_class,
     )
-    out = Path(args.out or OUT.parent / "reports_full" / args.mode / path.stem)
+    out = Path(args.out or OUT.parent / "reports_v2" / args.mode / path.stem)
     result = generate_report(evidence, out, real=args.real)
     print(json.dumps({"out": result["out_dir"], "factual": result["factual"]}, indent=2))
 
 
 def cmd_evaluate_reports(args):
+    import pandas as pd
+
     from reports.factual import evaluate_report
 
-    root = Path(args.dir or OUT.parent / "reports_full")
+    root = Path(args.dir or OUT.parent / "reports_v2")
     rows = []
     for man in root.rglob("request_manifest.json"):
         case = man.parent
@@ -329,34 +292,60 @@ def cmd_evaluate_reports(args):
         fac = evaluate_report(report, ev)
         (case / "factual_consistency.json").write_text(json.dumps(fac, indent=2), encoding="utf-8")
         rows.append({"case": str(case), **fac})
-    import pandas as pd
-
     df = pd.DataFrame(rows)
     out = root / "report_evaluation.csv"
     df.to_csv(out, index=False)
     print(f"Wrote {out} n={len(df)}")
 
 
-def cmd_occlusion_sensitivity(args):
-    items = validation_images()
-    if not items:
-        raise SystemExit("No validation images.")
-    payload = occlusion_sensitivity_analysis(items, Path(args.out or OUT), limit=args.limit)
-    print(json.dumps(payload, indent=2))
+def _seeds(args) -> list[int]:
+    return [args.seed + k for k in range(max(1, int(args.restarts)))]
+
+
+def _stability_digest(s: dict) -> dict:
+    keys = ("kind", "n_restarts", "seeds", "final_activation", "target_class_probability",
+            "all_converged", "cross_restart_similarity", "paper_ready", "grid")
+    return {k: s.get(k) for k in keys}
+
+
+def cmd_lucent(args):
+    from xai.lucent_dream import lucent_stability
+
+    model, info, _, _ = _load()
+    out = []
+    for i in range(4):
+        out.append(_stability_digest(lucent_stability(model, i, info, seeds=_seeds(args), mode="class_logit", iters=args.iters)))
+        out.append(_stability_digest(lucent_stability(
+            model, i, info, seeds=_seeds(args), mode="hidden_neuron", iters=args.iters, hidden_unit=i,
+        )))
+    print(json.dumps(out, indent=2, default=str))
+
+
+def cmd_deepdream(args):
+    from xai.lucent_dream import deepdream_stability
+
+    model, info, processor, device = _load()
+    out = []
+    for _lab, (_l, path) in smoke_images().items():
+        pil = Image.open(path).convert("RGB")
+        pred, _ = predict(model, preprocess_pil(pil, processor, device))
+        out.append(_stability_digest(deepdream_stability(
+            model, pil, pred, info, seeds=_seeds(args), image_tag=path.stem, steps=args.steps,
+        )))
+    print(json.dumps(out, indent=2, default=str))
 
 
 def cmd_smoke(args):
-    """One image per BRISC class: methods, sanity, figures, offline reports."""
+    """One image per BRISC class: every method, a sanity pass, figures and offline reports. Not paper results."""
     from reports.generator import build_evidence, generate_report
     from xai.figures import make_attention_figure, make_gallery, make_main_figure
     from xai.lucent_dream import record_deepdream, record_lucent
     from xai.masks import load_mask, mask_status
-    from xai.metrics import localization_bundle
+    from xai.methods import resolve_method_config
 
     sha_before = checkpoint_sha256()
     model, info, processor, device = _load()
-    sha_after_load = info["checkpoint_sha256"]
-    assert sha_before == sha_after_load, "Checkpoint hash changed while loading"
+    assert sha_before == info["checkpoint_sha256"], "Checkpoint hash changed while loading"
     chosen = smoke_images()
     if len(chosen) < 4:
         raise SystemExit(f"Need one image per class, found {list(chosen)}")
@@ -364,218 +353,189 @@ def cmd_smoke(args):
     if out.exists() and args.clean:
         shutil.rmtree(out)
     out.mkdir(parents=True, exist_ok=True)
-    fig_dir = out / "figures"
-    reports_dir = out / "reports"
-    pred_snap = {}
-    main_ex, attn_ex = {}, {}
-    smoke_methods = ["gradcam", "chefer_attribution", "integrated_gradients", "occlusion", "attention_rollout", "last_layer_attention", "vanilla_gradient"]
-    occ_cfg = {"patch_size": 32, "stride": 32, "baseline": "zero", "batch_size": 8}
-    ig_cfg = {"baseline": "zero", "steps": 8}
-
+    fig_dir, reports_dir = out / "figures", out / "reports"
+    smoke_methods = PRIMARY_METHODS + ["attention_rollout", "last_layer_attention", "vanilla_gradient"]
+    cfgs = {m: resolve_method_config(m) for m in METHOD_REGISTRY}
+    cfgs["occlusion"] = resolve_method_config("occlusion", {"patch_size": 32, "stride": 16})
+    cfgs["integrated_gradients"] = resolve_method_config("integrated_gradients", {"steps": 8,
+                                                                                  "enforce_completeness": False})
+    smoke_thresholds = {m: SMOKE_ONLY_THRESHOLD for m in PRIMARY_METHODS}
+    pred_snap, main_ex, attn_ex = {}, {}, {}
     first_pv = None
-    first_pil = None
     for cls, (_l, path) in chosen.items():
         pil, pv = _prepare_image(path, processor, device)
-        if first_pv is None:
-            first_pv, first_pil = pv, pil
+        first_pv = pv if first_pv is None else first_pv
         pred, probs = predict(model, pv)
-        pred_snap[cls] = {
-            "image": str(path),
-            "predicted_class": CLASS_NAMES[pred],
-            "probabilities": {CLASS_NAMES[i]: float(p) for i, p in enumerate(probs)},
-        }
-        res = explain_image(
-            model, info, pil, pv, pred, smoke_methods, out / "maps", path.stem,
-            {"occlusion": occ_cfg, "integrated_gradients": ig_cfg},
-        )
+        pred_snap[cls] = {"image": str(path), "predicted_class": CLASS_NAMES[pred],
+                          "probabilities": {CLASS_NAMES[i]: float(p) for i, p in enumerate(probs)}}
+        res = explain_image(model, info, pil, pv, pred, smoke_methods, out / "maps", path.stem, cfgs)
         mask = load_mask(path, size=(224, 224))
-        metrics = localization_bundle(res["gradcam"].normalized_map, mask, 0.5, cls != "no_tumor")
-        main_ex[cls] = {
-            "mri": pil.resize((224, 224)),
-            "mask": mask,
-            "gradcam": res["gradcam"].normalized_map,
-            "chefer": res["chefer_attribution"].normalized_map,
-            "ig": res["integrated_gradients"].normalized_map,
-            "occlusion": res["occlusion"].normalized_map,
-            "true": cls,
-            "pred": CLASS_NAMES[pred],
-            "prob": float(probs[pred]),
-        }
-        heads = res["last_layer_attention"].extras.get("per_head")
-        attn_ex[cls] = {
-            "mri": pil.resize((224, 224)),
-            "rollout": res["attention_rollout"].normalized_map,
-            "last_mean": res["last_layer_attention"].normalized_map,
-            "heads": list(heads[:3]) if heads is not None else [],
-            "true": cls,
-            "pred": CLASS_NAMES[pred],
-            "prob": float(probs[pred]),
-        }
+        metrics = _per_method_localization(res, mask, cls != "no_tumor", smoke_thresholds)
+        main_ex[cls] = _main_example(res, pil, mask, cls, pred, probs)
+        attn_ex[cls] = _attention_example(res, pil, cls, pred, probs)
         for mode in ("structured", "multimodal"):
             ev = build_evidence(
-                image_id=path.stem,
-                predicted_class=CLASS_NAMES[pred],
-                probabilities=list(probs),
-                methods=PRIMARY_METHODS,
-                metrics=metrics,
-                mode=mode,
+                image_id=path.stem, predicted_class=CLASS_NAMES[pred], probabilities=list(probs),
+                methods=PRIMARY_METHODS, metrics=metrics, mode=mode,
                 mri_path=path if mode == "multimodal" else None,
-                xai_image_paths={n: out / "maps" / path.stem / n / "overlay.png" for n in PRIMARY_METHODS} if mode == "multimodal" else None,
+                xai_image_paths={n: out / "maps" / path.stem / n / "overlay.png" for n in PRIMARY_METHODS}
+                if mode == "multimodal" else None,
                 true_class=cls,
             )
             generate_report(ev, reports_dir / mode / path.stem, real=False)
-
-    sanity = run_sanity_suite(model, info, first_pv, first_pil, out)
+    sanity = run_sanity_suite(model, info, first_pv, out, cfgs,
+                              methods=("gradcam", "gradient_weighted_attention_rollout", "legrad"), seeds=(0,))
     make_main_figure(main_ex, fig_dir / "main_xai.png", fig_dir / "main_xai.pdf")
     make_attention_figure(attn_ex, fig_dir / "attention.png", fig_dir / "attention.pdf")
     make_gallery(
         "Smoke: deterministic one image per class (Grad-CAM)",
         [{"image": main_ex[c]["gradcam"], "mri": main_ex[c]["mri"], "overlay": True,
-          "caption": f"{c} pred={main_ex[c]['pred']} P={main_ex[c]['prob']:.2f}"} for c in main_ex],
-        fig_dir / "correct_or_all_gradcam.png",
-        fig_dir / "correct_or_all_gradcam.pdf",
+          "caption": f"{c} pred={main_ex[c]['pred']} P={main_ex[c]['prob']:.2f}"} for c in main_ex
+         if main_ex[c].get("gradcam") is not None],
+        fig_dir / "correct_or_all_gradcam.png", fig_dir / "correct_or_all_gradcam.pdf",
     )
-    lucent_meta = []
-    dream_meta = []
+    lucent_meta, dream_meta = [], []
     if not args.skip_feature_viz:
         for i in range(4):
-            lucent_meta.append(record_lucent(model, i, info, seed=0, mode="class_logit", iters=16))
-            lucent_meta.append(record_lucent(model, i, info, seed=0, mode="hidden_neuron", iters=16, hidden_unit=i))
-        # one Deep Dream from first smoke image
+            lucent_meta.append(_strip_private(record_lucent(model, i, info, seed=0, mode="class_logit", iters=16)))
+            lucent_meta.append(_strip_private(record_lucent(model, i, info, seed=0, mode="hidden_neuron", iters=16, hidden_unit=i)))
         first_path = list(chosen.values())[0][1]
-        dream_meta.append(record_deepdream(model, Image.open(first_path).convert("RGB"), 0, info, seed=0, steps=8, num_octaves=1))
-
+        dream_meta.append(_strip_private(
+            record_deepdream(model, Image.open(first_path).convert("RGB"), 0, info, seed=0, steps=8, num_octaves=1)
+        ))
     sha_end = checkpoint_sha256()
-    pred2 = {}
-    for cls, (_l, path) in chosen.items():
-        pil, pv = _prepare_image(path, processor, device)
-        pred, probs = predict(model, pv)
-        pred2[cls] = CLASS_NAMES[pred]
-    unchanged = {c: pred_snap[c]["predicted_class"] == pred2[c] for c in pred_snap}
+    pred2 = {cls: CLASS_NAMES[predict(model, _prepare_image(p, processor, device)[1])[0]]
+             for cls, (_l, p) in chosen.items()}
     summary = {
         "checkpoint_sha256_before": sha_before,
         "checkpoint_sha256_after": sha_end,
         "weights_changed": sha_before != sha_end,
-        "predictions_unchanged": all(unchanged.values()),
+        "predictions_unchanged": all(pred_snap[c]["predicted_class"] == pred2[c] for c in pred_snap),
         "predictions": pred_snap,
         "mask_status": mask_status(),
-        "sanity": {k: sanity[k] for k in sanity if k != "progressive_block_randomization"},
+        "smoke_only_threshold": SMOKE_ONLY_THRESHOLD,
+        "sanity": {k: sanity[k] for k in sanity if k != "cascading_randomization"},
         "figures": [str(p) for p in fig_dir.glob("*")],
         "lucent": lucent_meta,
         "deepdream": dream_meta,
-        "attnlrp": "NOT IMPLEMENTED; fallback chefer_attribution",
-        "salience_saliency": "consolidated as vanilla_gradient",
+        "attnlrp": "NOT IMPLEMENTED; gradient_weighted_attention_rollout is reported under its own name",
+        "note": "Smoke outputs check that code runs. They are not paper results.",
     }
     (out / "smoke_summary.json").write_text(json.dumps(summary, indent=2, default=str), encoding="utf-8")
-    _write_checklist(out)
     print(json.dumps({k: summary[k] for k in ("weights_changed", "predictions_unchanged", "mask_status")}, indent=2))
     print(f"Smoke outputs: {out}")
-
-
-def _write_checklist(out: Path):
-    text = (Path(__file__).resolve().parent.parent / "artifacts" / "reviewer_experiments" / "xai_full" / "REVIEWER_EVIDENCE_CHECKLIST.md")
-    # written separately at package level
-    src = Path(__file__).resolve().parent.parent / "docs" / "REVIEWER_EVIDENCE_CHECKLIST.md"
-    if src.exists():
-        dest = out / "REVIEWER_EVIDENCE_CHECKLIST.md"
-        dest.write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
 
 
 def build_parser():
     p = argparse.ArgumentParser(prog="python -m xai", description="DINOv3 BRISC XAI and grounded reports")
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    s = sub.add_parser("explain-one", help="Explain one image with all or one method")
-    s.add_argument("--image", required=True)
-    s.add_argument("--method", default=None)
-    s.add_argument("--target", type=int, default=None)
+    s = sub.add_parser("verify-checkpoint", help="Reproduce the held-out test metrics; required before XAI runs")
+    s.add_argument("--batch-size", type=int, default=32)
     s.add_argument("--out", default=None)
-    s.set_defaults(func=cmd_explain_one)
+    s.set_defaults(func=cmd_verify_checkpoint)
 
-    s = sub.add_parser("explain-method", help="Run one XAI method on one image")
-    s.add_argument("--image", required=True)
-    s.add_argument("--method", required=True)
+    s = sub.add_parser("v2-integrity", help="Verify image/mask pairing from segmentation_manifest.csv")
+    s.add_argument("--partitions", default="validation,test")
+    s.add_argument("--manifest-only", action="store_true", help="Skip file hashing (diagnostics only)")
     s.add_argument("--out", default=None)
-    s.set_defaults(func=cmd_explain_one)
+    s.set_defaults(func=cmd_v2_integrity)
 
-    s = sub.add_parser("explain-all", help="Run every local XAI method on one image")
-    s.add_argument("--image", required=True)
+    for name, step in (("v2-select-ig", "ig"), ("v2-select-occlusion", "occlusion"),
+                       ("v2-select-legrad", "legrad"), ("v2-select-thresholds", "thresholds")):
+        s = sub.add_parser(name, help=f"Validation-only selection step: {step}")
+        s.add_argument("--with-optional", action="store_true", help="Include supplementary methods")
+        s.add_argument("--out", default=None)
+        s.set_defaults(func=cmd_v2_select, step=step)
+
+    s = sub.add_parser("v2-validate", help="All validation selections in order (IG, occlusion, LeGrad, thresholds)")
+    s.add_argument("--steps", default=None, help="Comma-separated subset of ig,occlusion,legrad,thresholds")
+    s.add_argument("--with-optional", action="store_true")
+    s.add_argument("--evaluate-partition", action="store_true",
+                   help="Also run the gated evaluation on all 515 validation images with the frozen settings")
     s.add_argument("--out", default=None)
-    s.set_defaults(func=cmd_explain_one, method=None)
+    s.set_defaults(func=cmd_v2_validate)
 
-    s = sub.add_parser("evaluate-subset", help="Evaluate XAI on a small subset")
-    s.add_argument("--split", default="validation", choices=["validation", "test"])
-    s.add_argument("--limit", type=int, default=8)
-    s.add_argument("--per-class", type=int, default=0, help="Use first N images per class (deterministic)")
-    s.add_argument("--with-visuals", action="store_true")
-    s.add_argument("--method", default=None)
-    s.add_argument("--primary-only", action="store_true")
-    s.add_argument("--out", default=None)
-    s.set_defaults(func=cmd_evaluate)
-
-    s = sub.add_parser("evaluate-test", help="Evaluate XAI on the official test set")
-    s.add_argument("--limit", type=int, default=0)
-    s.add_argument("--per-class", type=int, default=0)
-    s.add_argument("--with-visuals", action="store_true")
-    s.add_argument("--method", default=None)
-    s.add_argument("--primary-only", action="store_true")
-    s.add_argument("--out", default=None)
-    s.set_defaults(func=cmd_evaluate, split="test")
-
-    s = sub.add_parser(
-        "research-subset",
-        help="10/class (default): overlays, figures, and quant metrics on the same subset",
-    )
-    s.add_argument("--per-class", type=int, default=10)
-    s.add_argument("--out", default=None)
-    s.set_defaults(func=cmd_research_subset)
-
-    s = sub.add_parser("occlusion-sensitivity", help="Validation occlusion setting search")
-    s.add_argument("--limit", type=int, default=4)
-    s.add_argument("--out", default=None)
-    s.set_defaults(func=cmd_occlusion_sensitivity)
-
-    s = sub.add_parser("lucent", help="Generate Lucent-style visualizations")
-    s.add_argument("--iters", type=int, default=64)
+    s = sub.add_parser("v2-pilot", help="Development pilot on a fixed validation sample (never paper results)")
+    s.add_argument("--per-class", type=int, default=50)
     s.add_argument("--seed", type=int, default=0)
+    s.add_argument("--with-optional", action="store_true")
+    s.add_argument("--out", default=None, help="Default: xai_v2/pilot_validation_200")
+    s.set_defaults(func=cmd_v2_pilot)
+
+    s = sub.add_parser("v2-freeze", help="Freeze the validation selections before the single test run")
+    s.add_argument("--with-optional", action="store_true")
+    s.add_argument("--out", default=None)
+    s.set_defaults(func=cmd_v2_freeze)
+
+    s = sub.add_parser("v2-test", help="Final gated test run (990 images) with frozen validation settings")
+    s.add_argument("--with-optional", action="store_true")
+    s.add_argument("--only-missing-maps", action="store_true",
+                   help="Accepted for compatibility: resuming always validates full fingerprints")
+    s.add_argument("--out", default=None)
+    s.set_defaults(func=cmd_v2_test)
+
+    s = sub.add_parser("idel-steps", help="Insertion/deletion 20/50/100-step sensitivity on validation")
+    s.add_argument("--per-class", type=int, default=25)
+    s.add_argument("--out", default=None)
+    s.set_defaults(func=cmd_idel_steps)
+
+    s = sub.add_parser("sanity", help="Sanity checks incl. Adebayo cascading randomization (validation)")
+    s.add_argument("--per-class", type=int, default=3)
+    s.add_argument("--methods", default=None)
+    s.add_argument("--seeds", default=None)
+    s.add_argument("--out", default=None)
+    s.set_defaults(func=cmd_sanity)
+
+    s = sub.add_parser("run-manifest", help="Write model/processor/cohort/package reproducibility record")
+    s.add_argument("--out", default=None)
+    s.set_defaults(func=cmd_run_manifest)
+
+    for name, method in (("explain-one", None), ("explain-method", "required"), ("explain-all", "all")):
+        s = sub.add_parser(name, help="Explain one image (display configuration)")
+        s.add_argument("--image", required=True)
+        if method == "required":
+            s.add_argument("--method", required=True)
+        elif method is None:
+            s.add_argument("--method", default=None)
+        s.add_argument("--target", type=int, default=None)
+        s.add_argument("--out", default=None)
+        s.set_defaults(func=cmd_explain_one, **({"method": None} if method == "all" else {}))
+
+    s = sub.add_parser("lucent", help="Lucent-style visualizations with restart stability (supplementary)")
+    s.add_argument("--iters", type=int, default=512)
+    s.add_argument("--seed", type=int, default=0)
+    s.add_argument("--restarts", type=int, default=3)
     s.set_defaults(func=cmd_lucent)
 
-    s = sub.add_parser("deepdream", help="Generate Deep Dream visualizations")
+    s = sub.add_parser("deepdream", help="Deep Dream with restart stability (supplementary)")
     s.add_argument("--steps", type=int, default=40)
     s.add_argument("--seed", type=int, default=0)
+    s.add_argument("--restarts", type=int, default=3)
     s.set_defaults(func=cmd_deepdream)
 
-    s = sub.add_parser("figures", help="Create paper figures")
+    s = sub.add_parser("figures", help="Qualitative paper figures (one image per class)")
     s.add_argument("--out", default=None)
     s.set_defaults(func=cmd_figures)
 
-    s = sub.add_parser("tables", help="Create / regenerate paper tables from saved CSVs")
-    s.add_argument("--out", default=None)
-    s.set_defaults(func=cmd_tables)
+    for name in ("tables", "regenerate-tables"):
+        s = sub.add_parser(name, help="Regenerate LaTeX tables from saved v2 CSVs")
+        s.add_argument("--out", default=None)
+        s.set_defaults(func=cmd_tables)
 
-    s = sub.add_parser("report-structured", help="LLM/offline report, structured evidence only")
-    s.add_argument("--image", required=True)
-    s.add_argument("--true-class", default=None)
-    s.add_argument("--real", action="store_true", help="Call the real API (requires OPENAI_API_KEY)")
-    s.add_argument("--out", default=None)
-    s.set_defaults(func=cmd_report, mode="structured")
-
-    s = sub.add_parser("report-multimodal", help="LLM/offline report with MRI + XAI panels")
-    s.add_argument("--image", required=True)
-    s.add_argument("--true-class", default=None)
-    s.add_argument("--real", action="store_true")
-    s.add_argument("--out", default=None)
-    s.set_defaults(func=cmd_report, mode="multimodal")
+    for name, mode in (("report-structured", "structured"), ("report-multimodal", "multimodal")):
+        s = sub.add_parser(name, help=f"LLM/offline report ({mode})")
+        s.add_argument("--image", required=True)
+        s.add_argument("--true-class", default=None)
+        s.add_argument("--real", action="store_true", help="Call the real API (requires OPENAI_API_KEY)")
+        s.add_argument("--out", default=None)
+        s.set_defaults(func=cmd_report, mode=mode)
 
     s = sub.add_parser("evaluate-reports", help="Evaluate saved reports without another API call")
     s.add_argument("--dir", default=None)
     s.set_defaults(func=cmd_evaluate_reports)
 
-    s = sub.add_parser("regenerate-tables", help="Regenerate LaTeX from saved CSVs")
-    s.add_argument("--out", default=None)
-    s.set_defaults(func=cmd_tables)
-
-    s = sub.add_parser("smoke", help="Local smoke: 1 image per class")
+    s = sub.add_parser("smoke", help="Local smoke: 1 image per class (not paper results)")
     s.add_argument("--out", default=None)
     s.add_argument("--clean", action="store_true")
     s.add_argument("--skip-feature-viz", action="store_true")

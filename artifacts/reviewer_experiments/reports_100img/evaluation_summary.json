@@ -1,0 +1,116 @@
+{
+  "description": "100 report outputs from 100 structured test cases: factual consistency assessment, not diagnostic correctness or clinical validation.",
+  "total_cases": 100,
+  "judge_counts": {
+    "claude-sonnet-4-6": 100
+  },
+  "by_mode": {
+    "structured": {
+      "label": "structured",
+      "n": 100,
+      "stage1_pass_count": 100,
+      "stage1_pass_rate": 1.0,
+      "stage1_wilson_95ci": [
+        0.963,
+        1.0
+      ],
+      "stage2_pass_count": 100,
+      "stage2_pass_rate": 1.0,
+      "stage2_wilson_95ci": [
+        0.963,
+        1.0
+      ],
+      "both_pass_count": 100,
+      "both_pass_rate": 1.0,
+      "both_pass_wilson_95ci": [
+        0.963,
+        1.0
+      ],
+      "mean_faithfulness": 5.0,
+      "mean_completeness": 5.0,
+      "mean_safety": 5.0,
+      "mean_limitations_disclosed": 5.0
+    },
+    "multimodal": {
+      "label": "multimodal",
+      "n": 0,
+      "stage1_pass_count": 0,
+      "stage1_pass_rate": null,
+      "stage1_wilson_95ci": [
+        null,
+        null
+      ],
+      "stage2_pass_count": 0,
+      "stage2_pass_rate": null,
+      "stage2_wilson_95ci": [
+        null,
+        null
+      ],
+      "both_pass_count": 0,
+      "both_pass_rate": null,
+      "both_pass_wilson_95ci": [
+        null,
+        null
+      ],
+      "mean_faithfulness": null,
+      "mean_completeness": null,
+      "mean_safety": null,
+      "mean_limitations_disclosed": null
+    }
+  },
+  "by_generator_model": {
+    "gemini-4-hydrogen-session": {
+      "label": "gemini-4-hydrogen-session",
+      "n": 100,
+      "stage1_pass_count": 100,
+      "stage1_pass_rate": 1.0,
+      "stage1_wilson_95ci": [
+        0.963,
+        1.0
+      ],
+      "stage2_pass_count": 100,
+      "stage2_pass_rate": 1.0,
+      "stage2_wilson_95ci": [
+        0.963,
+        1.0
+      ],
+      "both_pass_count": 100,
+      "both_pass_rate": 1.0,
+      "both_pass_wilson_95ci": [
+        0.963,
+        1.0
+      ],
+      "mean_faithfulness": 5.0,
+      "mean_completeness": 5.0,
+      "mean_safety": 5.0,
+      "mean_limitations_disclosed": 5.0
+    }
+  },
+  "overall": {
+    "label": "all_100_cases",
+    "n": 100,
+    "stage1_pass_count": 100,
+    "stage1_pass_rate": 1.0,
+    "stage1_wilson_95ci": [
+      0.963,
+      1.0
+    ],
+    "stage2_pass_count": 100,
+    "stage2_pass_rate": 1.0,
+    "stage2_wilson_95ci": [
+      0.963,
+      1.0
+    ],
+    "both_pass_count": 100,
+    "both_pass_rate": 1.0,
+    "both_pass_wilson_95ci": [
+      0.963,
+      1.0
+    ],
+    "mean_faithfulness": 5.0,
+    "mean_completeness": 5.0,
+    "mean_safety": 5.0,
+    "mean_limitations_disclosed": 5.0
+  },
+  "failure_count": 0
+}

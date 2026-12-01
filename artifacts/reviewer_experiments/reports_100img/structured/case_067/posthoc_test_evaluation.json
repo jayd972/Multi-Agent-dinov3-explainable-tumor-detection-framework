@@ -1,0 +1,51 @@
+{
+  "report_purpose": "POST_HOC_TEST_SET_EVALUATION",
+  "warning": "Contains ground-truth labels and segmentation mask metrics. NEVER sent to inference generator or judge.",
+  "image_id": "brisc2025_test_00655_no_co_t1",
+  "true_class": "no_tumor",
+  "predicted_class": "no_tumor",
+  "correct_prediction": true,
+  "mask_available": false,
+  "per_method": {
+    "gradient_weighted_attention_rollout": {
+      "dice": null,
+      "iou": null,
+      "pointing_game": null,
+      "deletion_auc": 0.8253,
+      "insertion_auc": 0.9999,
+      "status": "OK"
+    },
+    "legrad": {
+      "dice": null,
+      "iou": null,
+      "pointing_game": null,
+      "deletion_auc": 0.7949,
+      "insertion_auc": 1.0,
+      "status": "OK"
+    },
+    "occlusion": {
+      "dice": null,
+      "iou": null,
+      "pointing_game": null,
+      "deletion_auc": 0.8187,
+      "insertion_auc": 1.0,
+      "status": "OK"
+    },
+    "random_baseline": {
+      "dice": null,
+      "iou": null,
+      "pointing_game": null,
+      "deletion_auc": 0.8725,
+      "insertion_auc": 0.9993,
+      "status": "OK"
+    },
+    "center_bias_baseline": {
+      "dice": null,
+      "iou": null,
+      "pointing_game": null,
+      "deletion_auc": 0.8033,
+      "insertion_auc": 0.9972,
+      "status": "OK"
+    }
+  }
+}
